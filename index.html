@@ -2,736 +2,741 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101114">
-  <meta name="description" content="School OS — персональная операционная система для учёбы">
-  <title>School OS 2.6</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0d12">
+    <meta name="description" content="School OS — твоя школьная операционная система">
+    <title>School OS 2.6</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
+
 <body>
 
-  <!-- LOADING -->
-  <div id="loading-screen" class="screen">
-    <div class="loader-logo">SOS</div>
-    <div class="loader-spinner"></div>
-    <p>Загрузка School OS...</p>
-  </div>
+<div id="app">
 
-  <!-- WELCOME -->
-  <section id="welcome-screen" class="screen hidden">
-    <div class="welcome-content">
-      <div class="brand-logo">SOS</div>
-      <div class="brand-caption">SCHOOL OPERATING SYSTEM</div>
+    <!-- WELCOME -->
+    <section id="welcomeScreen" class="screen welcome-screen">
+        <div class="welcome-content">
+            <div class="brand-logo">SOS<span>.</span></div>
+            <div class="brand-subtitle">SCHOOL OPERATING SYSTEM</div>
 
-      <div class="welcome-version">VERSION 2.6</div>
+            <div class="welcome-badge">VERSION 2.6</div>
 
-      <h1>Твоя учёба.<br><span>Под твоим контролем.</span></h1>
+            <h1>School OS 2.6</h1>
+            <h2>Большое обновление</h2>
 
-      <p class="welcome-description">
-        Управляй расписанием, оценками, заданиями и личными целями
-        в одном пространстве.
-      </p>
+            <p>
+                Твоя школа. Твои оценки. Твои цели.
+                Всё необходимое для учёбы в одном месте.
+            </p>
 
-      <div class="welcome-features">
-        <div>01 / Расписание</div>
-        <div>02 / Успеваемость</div>
-        <div>03 / Планирование</div>
-      </div>
+            <div class="welcome-features">
+                <div>01 — Успеваемость</div>
+                <div>02 — Расписание</div>
+                <div>03 — Личная статистика</div>
+            </div>
 
-      <div class="welcome-update">
-        <strong>School OS 2.6</strong>
-        <span>Большое обновление</span>
-      </div>
+            <div class="future-preview">
+                <span>COMING NEXT</span>
+                <strong>School OS 3.0</strong>
+                <p>Новый уровень управления учёбой.</p>
+            </div>
 
-      <div class="welcome-next-version">
-        <span>В РАЗРАБОТКЕ</span>
-        <strong>School OS 3.0</strong>
-        <p>Следующий этап развития твоей учебной системы.</p>
-      </div>
+            <button id="welcomeNext" class="primary-button">
+                Далее <span>→</span>
+            </button>
 
-      <button id="welcome-next" class="btn btn-primary btn-large">
-        Начать работу <span>→</span>
-      </button>
+            <div class="welcome-footer">SCHOOL OS © 2026</div>
+        </div>
+    </section>
+
+
+    <!-- REGISTRATION -->
+    <section id="registrationScreen" class="screen registration-screen hidden">
+        <div class="registration-card">
+
+            <div class="brand-logo small-logo">SOS<span>.</span></div>
+
+            <div class="section-eyebrow">ПЕРВОНАЧАЛЬНАЯ НАСТРОЙКА</div>
+            <h1>Создай профиль</h1>
+            <p class="muted-text">Заполни информацию о себе.</p>
+
+            <form id="registrationForm">
+
+                <label for="regName">Имя и фамилия</label>
+                <input id="regName" type="text" placeholder="Например, Иван Иванов" required maxlength="60">
+
+                <label for="regClass">Класс</label>
+                <select id="regClass" required>
+                    <option value="">Выбери класс</option>
+                    <option value="5">5 класс</option>
+                    <option value="6">6 класс</option>
+                    <option value="7">7 класс</option>
+                    <option value="8">8 класс</option>
+                    <option value="9">9 класс</option>
+                    <option value="10">10 класс</option>
+                    <option value="11">11 класс</option>
+                </select>
+
+                <label for="regYear">Учебный год</label>
+                <select id="regYear" required>
+                    <option value="2026–2027">2026–2027</option>
+                    <option value="2027–2028">2027–2028</option>
+                    <option value="2028–2029">2028–2029</option>
+                </select>
+
+                <label for="regProfile">Профиль обучения</label>
+                <select id="regProfile" required>
+                    <option value="">Выбери профиль</option>
+                    <option value="Универсальный">Универсальный</option>
+                    <option value="Физико-математический">Физико-математический</option>
+                    <option value="Естественно-научный">Естественно-научный</option>
+                    <option value="Гуманитарный">Гуманитарный</option>
+                    <option value="Социально-экономический">Социально-экономический</option>
+                    <option value="Технологический">Технологический</option>
+                </select>
+
+                <div id="registrationError" class="form-error"></div>
+
+                <button type="submit" class="primary-button full-button">
+                    Создать профиль →
+                </button>
+
+            </form>
+        </div>
+    </section>
+
+
+    <!-- MAIN APPLICATION -->
+    <section id="mainApplication" class="application hidden">
+
+        <!-- SIDEBAR OVERLAY -->
+        <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="sidebar">
+
+            <div class="sidebar-header">
+                <div class="brand-logo sidebar-logo">SOS<span>.</span></div>
+                <button id="closeSidebar" class="icon-button" aria-label="Закрыть меню">✕</button>
+            </div>
+
+            <div class="sidebar-user">
+                <div id="sidebarAvatar" class="avatar">U</div>
+                <div>
+                    <strong id="sidebarUserName">Пользователь</strong>
+                    <span id="sidebarUserClass">Класс</span>
+                </div>
+            </div>
+
+            <div class="menu-caption">ОСНОВНОЕ</div>
+
+            <nav class="sidebar-navigation">
+
+                <button class="nav-item active" data-page="home">
+                    <span class="nav-icon">⌂</span>
+                    <span>Главная</span>
+                </button>
+
+                <button class="nav-item" data-page="schedule">
+                    <span class="nav-icon">▦</span>
+                    <span>Расписание</span>
+                </button>
+
+                <button class="nav-item" data-page="grades">
+                    <span class="nav-icon">◈</span>
+                    <span>Оценки</span>
+                </button>
+
+                <button class="nav-item" data-page="homework">
+                    <span class="nav-icon">☑</span>
+                    <span>Домашние задания</span>
+                </button>
+
+                <button class="nav-item" data-page="calendar">
+                    <span class="nav-icon">▣</span>
+                    <span>Календарь</span>
+                </button>
+
+                <div class="menu-caption">АНАЛИТИКА</div>
+
+                <button class="nav-item" data-page="statistics">
+                    <span class="nav-icon">▥</span>
+                    <span>Статистика</span>
+                </button>
+
+                <button class="nav-item" data-page="achievements">
+                    <span class="nav-icon">♛</span>
+                    <span>Достижения</span>
+                </button>
+
+                <button class="nav-item" data-page="goals">
+                    <span class="nav-icon">◎</span>
+                    <span>Цели</span>
+                </button>
+
+                <div class="menu-caption">АККАУНТ</div>
+
+                <button class="nav-item" data-page="profile">
+                    <span class="nav-icon">♙</span>
+                    <span>Профиль</span>
+                </button>
+
+                <button class="nav-item" data-page="settings">
+                    <span class="nav-icon">⚙</span>
+                    <span>Настройки</span>
+                </button>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <span>School OS</span>
+                <span>Version 2.6</span>
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN CONTENT -->
+        <div class="app-content">
+
+            <!-- TOP BAR -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button id="openSidebar" class="icon-button burger-button" aria-label="Открыть меню">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </button>
+
+                    <div class="topbar-brand">
+                        <strong>School OS<span>.</span></strong>
+                    </div>
+                </div>
+
+                <div class="topbar-right">
+                    <div id="topbarAvatar" class="avatar topbar-avatar">U</div>
+                </div>
+            </header>
+
+
+            <!-- PAGES -->
+            <main id="pageContainer">
+
+
+                <!-- HOME -->
+                <section id="page-home" class="page active">
+
+                    <div class="home-heading">
+                        <div class="home-greeting">
+                            <div class="section-eyebrow" id="homeDate">ТЕКУЩАЯ ДАТА</div>
+                            <h1>Привет, <span id="homeUserName">ученик</span>!</h1>
+                            <p>Твоё расписание на неделю.</p>
+                        </div>
+                    </div>
+
+                    <div class="week-selector" id="weekSelector">
+
+                        <button class="day-button" data-day="0">
+                            <span>ПН</span>
+                            <strong class="day-date">—</strong>
+                        </button>
+
+                        <button class="day-button" data-day="1">
+                            <span>ВТ</span>
+                            <strong class="day-date">—</strong>
+                        </button>
+
+                        <button class="day-button" data-day="2">
+                            <span>СР</span>
+                            <strong class="day-date">—</strong>
+                        </button>
+
+                        <button class="day-button" data-day="3">
+                            <span>ЧТ</span>
+                            <strong class="day-date">—</strong>
+                        </button>
+
+                        <button class="day-button" data-day="4">
+                            <span>ПТ</span>
+                            <strong class="day-date">—</strong>
+                        </button>
+
+                    </div>
+
+                    <div class="schedule-heading">
+                        <div>
+                            <h2 id="selectedDayTitle">Расписание</h2>
+                            <p id="selectedDaySubtitle">Все уроки выбранного дня</p>
+                        </div>
+                        <span id="lessonCount" class="lesson-count">7 уроков</span>
+                    </div>
+
+                    <div id="homeScheduleList" class="home-schedule-list">
+                        <!-- Уроки создаются через JavaScript -->
+                    </div>
+
+                </section>
+
+
+                <!-- SCHEDULE -->
+                <section id="page-schedule" class="page hidden">
+
+                    <div class="page-heading">
+                        <div>
+                            <div class="section-eyebrow">УЧЕБНАЯ НЕДЕЛЯ</div>
+                            <h1>Расписание</h1>
+                            <p>Управляй своими уроками.</p>
+                        </div>
+
+                        <button id="addLessonButton" class="primary-button">
+                            + Добавить урок
+                        </button>
+                    </div>
+
+                    <div id="scheduleEditorDays" class="editor-day-tabs">
+                        <button data-editor-day="0">ПН</button>
+                        <button data-editor-day="1">ВТ</button>
+                        <button data-editor-day="2">СР</button>
+                        <button data-editor-day="3">ЧТ</button>
+                        <button data-editor-day="4">ПТ</button>
+                    </div>
+
+                    <div id="scheduleEditorList" class="editor-list"></div>
+
+                </section>
+
+
+                <!-- GRADES -->
+                <section id="page-grades" class="page hidden">
+
+                    <div class="page-heading">
+                        <div>
+                            <div class="section-eyebrow">УСПЕВАЕМОСТЬ</div>
+                            <h1>Оценки</h1>
+                            <p>Контролируй свои результаты.</p>
+                        </div>
+
+                        <button id="addGradeButton" class="primary-button">
+                            + Добавить
+                        </button>
+                    </div>
+
+                    <div class="grade-overview-grid">
+
+                        <div class="card grade-average-card">
+                            <div class="card-label">ОБЩИЙ СРЕДНИЙ БАЛЛ</div>
+
+                            <div id="averageVisualization" class="average-visualization">
+                                <svg id="averageSemicircle" viewBox="0 0 240 145" class="average-gauge">
+                                    <path class="gauge-background"
+                                        d="M 25 120 A 95 95 0 0 1 215 120"/>
+                                    <path id="gaugeProgress"
+                                        class="gauge-progress"
+                                        d="M 25 120 A 95 95 0 0 1 215 120"/>
+                                </svg>
+
+                                <div class="gauge-value">
+                                    <strong id="overallAverage">—</strong>
+                                    <span>Средний балл</span>
+                                </div>
+                            </div>
+
+                            <div id="horizontalAverage" class="horizontal-average hidden">
+                                <div class="horizontal-average-value">
+                                    <strong id="horizontalAverageValue">—</strong>
+                                    <span>из 5.00</span>
+                                </div>
+                                <div class="average-track">
+                                    <div id="horizontalAverageFill"></div>
+                                </div>
+                                <span>Средний балл</span>
+                            </div>
+
+                            <div id="averageStatus" class="average-status">
+                                Пока нет оценок
+                            </div>
+                        </div>
+
+                        <div class="card grade-count-card">
+                            <div class="card-label">ВСЕГО ОЦЕНОК</div>
+                            <strong id="gradeTotalCount">0</strong>
+                            <span>Получено оценок</span>
+                        </div>
+
+                    </div>
+
+                    <div class="section-toolbar">
+                        <h2>По предметам</h2>
+                    </div>
+
+                    <div id="subjectGradesList" class="subject-grades-list"></div>
+
+                    <div class="section-toolbar">
+                        <h2>История оценок</h2>
+                    </div>
+
+                    <div id="gradesHistory" class="grades-history"></div>
+
+                </section>
+
+
+                <!-- HOMEWORK -->
+                <section id="page-homework" class="page hidden">
+
+                    <div class="page-heading">
+                        <div>
+                            <div class="section-eyebrow">УЧЕБНЫЕ ЗАДАНИЯ</div>
+                            <h1>Домашние задания</h1>
+                            <p>Все задачи в одном месте.</p>
+                        </div>
+
+                        <button id="addHomeworkButton" class="primary-button">
+                            + Добавить
+                        </button>
+                    </div>
+
+                    <div id="homeworkFilters" class="filter-tabs">
+                        <button class="active" data-filter="all">Все</button>
+                        <button data-filter="active">Активные</button>
+                        <button data-filter="completed">Выполненные</button>
+                        <button data-filter="overdue">Просроченные</button>
+                    </div>
+
+                    <div id="homeworkList" class="homework-list"></div>
+
+                </section>
+
+
+                <!-- CALENDAR -->
+                <section id="page-calendar" class="page hidden">
+
+                    <div class="page-heading">
+                        <div>
+                            <div class="section-eyebrow">ПЛАНИРОВАНИЕ</div>
+                            <h1>Календарь</h1>
+                            <p>Контрольные, экзамены и события.</p>
+                        </div>
+
+                        <button id="addEventButton" class="primary-button">
+                            + Событие
+                        </button>
+                    </div>
+
+                    <div class="card calendar-card">
+
+                        <div class="calendar-header">
+                            <button id="calendarPrev" class="icon-button">←</button>
+                            <h2 id="calendarMonthTitle">Месяц</h2>
+                            <button id="calendarNext" class="icon-button">→</button>
+                        </div>
+
+                        <div class="calendar-weekdays">
+                            <span>ПН</span>
+                            <span>ВТ</span>
+                            <span>СР</span>
+                            <span>ЧТ</span>
+                            <span>ПТ</span>
+                            <span>СБ</span>
+                            <span>ВС</span>
+                        </div>
+
+                        <div id="calendarGrid" class="calendar-grid"></div>
+
+                    </div>
+
+                    <div class="section-toolbar">
+                        <h2 id="selectedCalendarDate">События</h2>
+                    </div>
+
+                    <div id="calendarEventsList" class="calendar-events-list"></div>
+
+                </section>
+
+
+                <!-- STATISTICS -->
+                <section id="page-statistics" class="page hidden">
+
+                    <div class="page-heading">
+                        <div>
+                            <div class="section-eyebrow">АНАЛИТИКА</div>
+                            <h1>Статистика</h1>
+                            <p>Твоя успеваемость в цифрах.</p>
+                        </div>
+                    </div>
+
+                    <div class="statistics-summary">
+
+                        <div class="card">
+                            <span>Средний балл</span>
+                            <strong id="statsAverage">—</strong>
+                        </div>
+
+                        <div class="card">
+                            <span>Количество оценок</span>
+                            <strong id="statsGradeCount">0</strong>
+                        </div>
+
+                        <div class="card">
+                            <span>Лучший предмет</span>
+                            <strong id="statsBestSubject">—</strong>
+                        </div>
+
+                    </div>
+
+                    <div class="card chart-card">
+                        <h2>Распределение оценок</h2>
+                        <div id="gradeDistribution" class="grade-distribution"></div>
+                    </div>
+
+                    <div class="card chart-card">
+                        <h2>Средний балл по предметам</h2>
+                        <div id="subjectStatistics" class="subject-statistics"></div>
+                    </div>
+
+                    <div class="card chart-card">
+                        <h2>Динамика успеваемости</h2>
+                        <div id="gradeDynamics" class="grade-dynamics"></div>
+                    </div>
+
+                </section>
+
+
+                <!-- ACHIEVEMENTS -->
+                <section id="page-achievements" class="page hidden">
+
+                    <div class="page-heading">
+                        <div>
+                            <div class="section-eyebrow">ТВОИ ДОСТИЖЕНИЯ</div>
+                            <h1>Ачивки</h1>
+                            <p>Достигай целей и открывай награды.</p>
+                        </div>
+                    </div>
+
+                    <div class="card achievement-progress-card">
+                        <span>Открыто достижений</span>
+                        <strong id="achievementCounter">0 / 7</strong>
+                        <div class="progress-track">
+                            <div id="achievementProgress"></div>
+                        </div>
+                    </div>
+
+                    <div id="achievementsList" class="achievements-grid"></div>
+
+                </section>
+
+
+                <!-- GOALS -->
+                <section id="page-goals" class="page hidden">
+
+                    <div class="page-heading">
+                        <div>
+                            <div class="section-eyebrow">ЛИЧНОЕ РАЗВИТИЕ</div>
+                            <h1>Цели</h1>
+                            <p>Планируй свои учебные достижения.</p>
+                        </div>
+
+                        <button id="addGoalButton" class="primary-button">
+                            + Создать цель
+                        </button>
+                    </div>
+
+                    <div id="goalsList" class="goals-list"></div>
+
+                </section>
+
+
+                <!-- PROFILE -->
+                <section id="page-profile" class="page hidden">
+
+                    <div class="page-heading">
+                        <div>
+                            <div class="section-eyebrow">АККАУНТ</div>
+                            <h1>Профиль</h1>
+                            <p>Информация о пользователе.</p>
+                        </div>
+
+                        <button id="editProfileButton" class="secondary-button">
+                            Редактировать
+                        </button>
+                    </div>
+
+                    <div class="card profile-card">
+
+                        <div id="profileAvatar" class="profile-avatar">U</div>
+
+                        <h2 id="profileName">Пользователь</h2>
+                        <p id="profileClass">Класс</p>
+
+                        <div class="profile-details">
+
+                            <div>
+                                <span>Учебный год</span>
+                                <strong id="profileYear">—</strong>
+                            </div>
+
+                            <div>
+                                <span>Профиль обучения</span>
+                                <strong id="profileStudyProfile">—</strong>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+
+                <!-- SETTINGS -->
+                <section id="page-settings" class="page hidden">
+
+                    <div class="page-heading">
+                        <div>
+                            <div class="section-eyebrow">ПЕРСОНАЛИЗАЦИЯ</div>
+                            <h1>Настройки</h1>
+                            <p>Настрой приложение под себя.</p>
+                        </div>
+                    </div>
+
+                    <div class="settings-list">
+
+                        <div class="card setting-item">
+                            <div>
+                                <strong>Тема приложения</strong>
+                                <p>Светлая или тёмная тема.</p>
+                            </div>
+
+                            <select id="themeSelect">
+                                <option value="dark">Тёмная</option>
+                                <option value="light">Светлая</option>
+                            </select>
+                        </div>
+
+                        <div class="card setting-item">
+                            <div>
+                                <strong>Визуализация среднего балла</strong>
+                                <p>Выбери отображение успеваемости.</p>
+                            </div>
+
+                            <select id="averageStyleSelect">
+                                <option value="semicircle">Полукруг FACEIT</option>
+                                <option value="horizontal">Горизонтальная шкала</option>
+                            </select>
+                        </div>
+
+                        <div class="card setting-item">
+                            <div>
+                                <strong>Экспорт данных</strong>
+                                <p>Скачать резервную копию.</p>
+                            </div>
+
+                            <button id="exportDataButton" class="secondary-button">
+                                Экспорт
+                            </button>
+                        </div>
+
+                        <div class="card setting-item">
+                            <div>
+                                <strong>Импорт данных</strong>
+                                <p>Восстановить резервную копию.</p>
+                            </div>
+
+                            <button id="importDataButton" class="secondary-button">
+                                Импорт
+                            </button>
+
+                            <input id="importDataInput" type="file" accept=".json,application/json" hidden>
+                        </div>
+
+                        <div class="card setting-item danger-setting">
+                            <div>
+                                <strong>Сброс приложения</strong>
+                                <p>Удалить сохранённые данные.</p>
+                            </div>
+
+                            <button id="resetDataButton" class="danger-button">
+                                Сбросить
+                            </button>
+                        </div>
+
+                    </div>
+
+                </section>
+
+            </main>
+
+
+            <!-- MOBILE NAVIGATION -->
+            <nav class="bottom-navigation">
+
+                <button class="bottom-nav-item active" data-page="home">
+                    <span>▦</span>
+                    <small>Расписание</small>
+                </button>
+
+                <button class="bottom-nav-item" data-page="grades">
+                    <span>◈</span>
+                    <small>Оценки</small>
+                </button>
+
+                <button class="bottom-nav-item" data-page="statistics">
+                    <span>▥</span>
+                    <small>Статистика</small>
+                </button>
+
+                <button class="bottom-nav-item" data-page="profile">
+                    <span>♙</span>
+                    <small>Профиль</small>
+                </button>
+
+            </nav>
+
+        </div>
+
+    </section>
+
+
+    <!-- UNIVERSAL MODAL -->
+    <div id="modalOverlay" class="modal-overlay hidden">
+
+        <div class="modal-card">
+
+            <div class="modal-header">
+                <h2 id="modalTitle">Добавить</h2>
+                <button id="closeModal" class="icon-button">✕</button>
+            </div>
+
+            <div id="modalBody"></div>
+
+            <div class="modal-actions">
+                <button id="cancelModal" class="secondary-button">Отмена</button>
+                <button id="saveModal" class="primary-button">Сохранить</button>
+            </div>
+
+        </div>
+
     </div>
-  </section>
 
-  <!-- REGISTRATION -->
-  <section id="registration-screen" class="screen hidden">
-    <div class="registration-container">
-      <div class="brand-logo small-logo">SOS</div>
-      <div class="eyebrow">ПЕРВОНАЧАЛЬНАЯ НАСТРОЙКА</div>
-      <h1>Создай профиль</h1>
-      <p>Заполни информацию, чтобы настроить School OS.</p>
 
-      <form id="registration-form">
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="reg-firstname">Имя</label>
-            <input id="reg-firstname" name="firstname"
-                   type="text" placeholder="Твоё имя" required>
-          </div>
+    <!-- NOTIFICATIONS -->
+    <div id="toastContainer" class="toast-container"></div>
 
-          <div class="form-group">
-            <label for="reg-lastname">Фамилия</label>
-            <input id="reg-lastname" name="lastname"
-                   type="text" placeholder="Твоя фамилия" required>
-          </div>
-        </div>
 
-        <div class="form-group">
-          <label for="reg-class">Класс</label>
-          <select id="reg-class" name="schoolClass" required>
-            <option value="">Выбери класс</option>
-            <option value="5">5 класс</option>
-            <option value="6">6 класс</option>
-            <option value="7">7 класс</option>
-            <option value="8">8 класс</option>
-            <option value="9">9 класс</option>
-            <option value="10">10 класс</option>
-            <option value="11">11 класс</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="reg-year">Учебный год</label>
-          <select id="reg-year" name="schoolYear" required>
-            <option value="2026/2027">2026/2027</option>
-            <option value="2027/2028">2027/2028</option>
-            <option value="2028/2029">2028/2029</option>
-            <option value="2029/2030">2029/2030</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="reg-profile">Профиль обучения</label>
-          <select id="reg-profile" name="profile" required>
-            <option value="">Выбери профиль</option>
-            <option value="Общеобразовательный">Общеобразовательный</option>
-            <option value="Физико-математический">Физико-математический</option>
-            <option value="Гуманитарный">Гуманитарный</option>
-            <option value="Естественно-научный">Естественно-научный</option>
-            <option value="Социально-экономический">Социально-экономический</option>
-            <option value="Другой">Другой</option>
-          </select>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-large">
-          Создать профиль →
-        </button>
-      </form>
-    </div>
-  </section>
-
-  <!-- MAIN APPLICATION -->
-  <div id="main-screen" class="app-layout hidden">
-
-    <!-- SIDEBAR -->
-    <aside id="sidebar" class="sidebar">
-      <div class="sidebar-brand">
-        <div class="brand-logo sidebar-logo">SOS</div>
+    <!-- ACHIEVEMENT NOTIFICATION -->
+    <div id="achievementToast" class="achievement-toast hidden">
+        <div class="achievement-toast-icon">🏆</div>
         <div>
-          <strong>School OS</strong>
-          <span>VERSION 2.6</span>
+            <span>НОВОЕ ДОСТИЖЕНИЕ</span>
+            <strong id="achievementToastName">Достижение</strong>
         </div>
-      </div>
-
-      <div class="sidebar-profile">
-        <div id="sidebar-avatar" class="avatar">S</div>
-        <div class="sidebar-user-info">
-          <strong id="sidebar-name">Ученик</strong>
-          <span id="sidebar-class">Класс не указан</span>
-        </div>
-      </div>
-
-      <nav class="sidebar-nav">
-        <div class="nav-label">ОСНОВНОЕ</div>
-
-        <button class="nav-item active" data-page="dashboard">
-          <span class="nav-icon">⌂</span>
-          <span>Главная</span>
-        </button>
-
-        <button class="nav-item" data-page="schedule">
-          <span class="nav-icon">▦</span>
-          <span>Расписание</span>
-        </button>
-
-        <button class="nav-item" data-page="grades">
-          <span class="nav-icon">◒</span>
-          <span>Оценки</span>
-        </button>
-
-        <button class="nav-item" data-page="homework">
-          <span class="nav-icon">☷</span>
-          <span>Домашние задания</span>
-        </button>
-
-        <button class="nav-item" data-page="calendar">
-          <span class="nav-icon">▣</span>
-          <span>Календарь</span>
-        </button>
-
-        <div class="nav-label">АНАЛИТИКА</div>
-
-        <button class="nav-item" data-page="statistics">
-          <span class="nav-icon">↗</span>
-          <span>Статистика</span>
-        </button>
-
-        <button class="nav-item" data-page="goals">
-          <span class="nav-icon">◎</span>
-          <span>Мои цели</span>
-        </button>
-
-        <div class="nav-label">ПРОФИЛЬ</div>
-
-        <button class="nav-item" data-page="profile">
-          <span class="nav-icon">♙</span>
-          <span>Профиль</span>
-        </button>
-
-        <button class="nav-item" data-page="settings">
-          <span class="nav-icon">⚙</span>
-          <span>Настройки</span>
-        </button>
-      </nav>
-
-      <div class="sidebar-footer">
-        <span>School OS 2.6</span>
-        <span>Personal education system</span>
-      </div>
-    </aside>
-
-    <!-- MAIN CONTENT -->
-    <main class="main-content">
-
-      <!-- TOPBAR -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <button id="menu-toggle" class="icon-button" aria-label="Открыть меню">
-            ☰
-          </button>
-          <div>
-            <div class="breadcrumb" id="breadcrumb">Главная</div>
-            <div class="topbar-date" id="topbar-date"></div>
-          </div>
-        </div>
-
-        <div class="topbar-right">
-          <button id="theme-toggle" class="icon-button" aria-label="Сменить тему">
-            ◐
-          </button>
-          <button class="topbar-profile" data-page="profile">
-            <span id="topbar-avatar" class="avatar small-avatar">S</span>
-          </button>
-        </div>
-      </header>
-
-      <!-- DASHBOARD -->
-      <section id="page-dashboard" class="page active">
-
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</div>
-            <h1 id="dashboard-greeting">Добро пожаловать!</h1>
-            <p>Всё самое важное для твоей учёбы — здесь.</p>
-          </div>
-        </div>
-
-        <!-- WEEK SELECTOR -->
-        <section class="panel schedule-dashboard-panel">
-          <div class="section-heading">
-            <div>
-              <div class="eyebrow">ТВОЯ НЕДЕЛЯ</div>
-              <h2>Расписание</h2>
-            </div>
-            <button class="text-button" data-page="schedule">
-              Все расписание →
-            </button>
-          </div>
-
-          <div class="week-navigation">
-            <button id="week-prev" class="icon-button" aria-label="Предыдущая неделя">
-              ‹
-            </button>
-            <strong id="week-title">Текущая неделя</strong>
-            <button id="week-next" class="icon-button" aria-label="Следующая неделя">
-              ›
-            </button>
-          </div>
-
-          <div id="week-strip" class="week-strip">
-            <!-- Дни недели создаются через JavaScript -->
-          </div>
-
-          <div class="selected-day-heading">
-            <div>
-              <div class="eyebrow">ВЫБРАННЫЙ ДЕНЬ</div>
-              <h3 id="selected-day-title">Сегодня</h3>
-            </div>
-            <span id="selected-day-count" class="subtle-label"></span>
-          </div>
-
-          <div id="dashboard-schedule" class="lesson-list">
-            <!-- Уроки выбранного дня -->
-          </div>
-        </section>
-
-        <!-- SUMMARY CARDS -->
-        <div class="stats-grid">
-          <article class="stat-card">
-            <div class="stat-card-label">Средний балл</div>
-            <div id="dashboard-average" class="stat-card-value">—</div>
-            <div class="stat-card-caption">По всем предметам</div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-card-label">Задания</div>
-            <div id="dashboard-homework" class="stat-card-value">0</div>
-            <div class="stat-card-caption">Ожидают выполнения</div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-card-label">Выполнено</div>
-            <div id="dashboard-completed" class="stat-card-value">0</div>
-            <div class="stat-card-caption">Домашних заданий</div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-card-label">Мои цели</div>
-            <div id="dashboard-goals" class="stat-card-value">0</div>
-            <div class="stat-card-caption">Активных целей</div>
-          </article>
-        </div>
-
-        <!-- LOWER DASHBOARD -->
-        <div class="dashboard-grid">
-          <section class="panel">
-            <div class="section-heading">
-              <h2>Ближайшие задания</h2>
-              <button class="text-button" data-page="homework">Все →</button>
-            </div>
-            <div id="dashboard-homework-list" class="content-list"></div>
-          </section>
-
-          <section class="panel">
-            <div class="section-heading">
-              <h2>Ближайшие события</h2>
-              <button class="text-button" data-page="calendar">Все →</button>
-            </div>
-            <div id="dashboard-events-list" class="content-list"></div>
-          </section>
-
-          <section class="panel">
-            <div class="section-heading">
-              <h2>Мои цели</h2>
-              <button class="text-button" data-page="goals">Все →</button>
-            </div>
-            <div id="dashboard-goals-list" class="content-list"></div>
-          </section>
-        </div>
-
-        <section class="panel quick-actions-panel">
-          <div class="section-heading">
-            <h2>Быстрые действия</h2>
-          </div>
-          <div class="quick-actions">
-            <button class="quick-action" data-action="add-grade">
-              <span>＋</span>
-              <strong>Добавить оценку</strong>
-            </button>
-            <button class="quick-action" data-action="add-homework">
-              <span>☷</span>
-              <strong>Добавить задание</strong>
-            </button>
-            <button class="quick-action" data-action="add-event">
-              <span>▣</span>
-              <strong>Добавить событие</strong>
-            </button>
-            <button class="quick-action" data-action="add-goal">
-              <span>◎</span>
-              <strong>Добавить цель</strong>
-            </button>
-          </div>
-        </section>
-      </section>
-
-      <!-- SCHEDULE -->
-      <section id="page-schedule" class="page hidden">
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">ОРГАНИЗАЦИЯ УЧЕБНОГО ДНЯ</div>
-            <h1>Расписание</h1>
-            <p>Твои уроки с понедельника по пятницу.</p>
-          </div>
-          <button class="btn btn-primary" data-action="add-lesson">
-            ＋ Добавить урок
-          </button>
-        </div>
-
-        <section class="panel">
-          <div id="schedule-tabs" class="schedule-tabs">
-            <!-- Дни недели -->
-          </div>
-          <div id="schedule-list" class="lesson-list">
-            <!-- Уроки выбранного дня -->
-          </div>
-        </section>
-      </section>
-
-      <!-- GRADES -->
-      <section id="page-grades" class="page hidden">
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">УЧЕБНЫЕ РЕЗУЛЬТАТЫ</div>
-            <h1>Мои оценки</h1>
-            <p>Следи за успеваемостью по каждому предмету.</p>
-          </div>
-          <button class="btn btn-primary" data-action="add-grade">
-            ＋ Добавить оценку
-          </button>
-        </div>
-
-        <div class="stats-grid">
-          <article class="stat-card">
-            <div class="stat-card-label">Общий средний балл</div>
-            <div id="grades-average" class="stat-card-value">—</div>
-          </article>
-          <article class="stat-card">
-            <div class="stat-card-label">Всего оценок</div>
-            <div id="grades-total" class="stat-card-value">0</div>
-          </article>
-        </div>
-
-        <section class="panel grade-chart-panel">
-          <div class="section-heading">
-            <div>
-              <div class="eyebrow">ДИНАМИКА УСПЕВАЕМОСТИ</div>
-              <h2>Изменение среднего балла</h2>
-            </div>
-          </div>
-          <div id="grades-chart" class="grades-chart">
-            <!-- Плавная полукруглая шкала и график -->
-          </div>
-        </section>
-
-        <section class="panel">
-          <div class="section-heading">
-            <h2>Предметы</h2>
-          </div>
-          <div id="grades-subjects" class="subject-grid"></div>
-        </section>
-
-        <section class="panel">
-          <div class="section-heading">
-            <h2>История оценок</h2>
-          </div>
-          <div class="table-wrapper">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Предмет</th>
-                  <th>Оценка</th>
-                  <th>Дата</th>
-                  <th>Тип</th>
-                  <th>Действия</th>
-                </tr>
-              </thead>
-              <tbody id="grades-table-body"></tbody>
-            </table>
-          </div>
-        </section>
-      </section>
-
-      <!-- HOMEWORK -->
-      <section id="page-homework" class="page hidden">
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">ПЛАНИРОВАНИЕ</div>
-            <h1>Домашние задания</h1>
-            <p>Ничего не забывай и контролируй выполнение.</p>
-          </div>
-          <button class="btn btn-primary" data-action="add-homework">
-            ＋ Добавить задание
-          </button>
-        </div>
-
-        <div class="stats-grid">
-          <article class="stat-card">
-            <div class="stat-card-label">Всего заданий</div>
-            <div id="homework-total" class="stat-card-value">0</div>
-          </article>
-          <article class="stat-card">
-            <div class="stat-card-label">Ожидают</div>
-            <div id="homework-pending" class="stat-card-value">0</div>
-          </article>
-          <article class="stat-card">
-            <div class="stat-card-label">Выполнено</div>
-            <div id="homework-done" class="stat-card-value">0</div>
-          </article>
-        </div>
-
-        <section class="panel">
-          <div id="homework-filters" class="filter-tabs">
-            <button class="filter-tab active" data-filter="all">Все</button>
-            <button class="filter-tab" data-filter="pending">Активные</button>
-            <button class="filter-tab" data-filter="completed">Выполненные</button>
-          </div>
-          <div id="homework-list" class="homework-list"></div>
-        </section>
-      </section>
-
-      <!-- CALENDAR -->
-      <section id="page-calendar" class="page hidden">
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">ВАЖНЫЕ ДАТЫ</div>
-            <h1>Календарь</h1>
-            <p>Контрольные, события и учебные планы.</p>
-          </div>
-          <button class="btn btn-primary" data-action="add-event">
-            ＋ Добавить событие
-          </button>
-        </div>
-
-        <section class="panel">
-          <div class="calendar-header">
-            <button id="calendar-prev" class="icon-button">‹</button>
-            <h2 id="calendar-month">Месяц</h2>
-            <button id="calendar-next" class="icon-button">›</button>
-          </div>
-
-          <div class="calendar-weekdays">
-            <span>ПН</span><span>ВТ</span><span>СР</span>
-            <span>ЧТ</span><span>ПТ</span><span>СБ</span><span>ВС</span>
-          </div>
-
-          <div id="calendar-days" class="calendar-days"></div>
-        </section>
-
-        <section class="panel">
-          <div class="section-heading">
-            <h2>События</h2>
-          </div>
-          <div id="calendar-events-list" class="content-list"></div>
-        </section>
-      </section>
-
-      <!-- STATISTICS -->
-      <section id="page-statistics" class="page hidden">
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">АНАЛИЗ РЕЗУЛЬТАТОВ</div>
-            <h1>Статистика</h1>
-            <p>Общая картина твоей успеваемости.</p>
-          </div>
-        </div>
-
-        <div class="stats-grid">
-          <article class="stat-card">
-            <div class="stat-card-label">Средний балл</div>
-            <div id="stats-average" class="stat-card-value">—</div>
-          </article>
-          <article class="stat-card">
-            <div class="stat-card-label">Лучший предмет</div>
-            <div id="stats-best" class="stat-card-value stat-text-value">—</div>
-          </article>
-          <article class="stat-card">
-            <div class="stat-card-label">Оценок</div>
-            <div id="stats-count" class="stat-card-value">0</div>
-          </article>
-          <article class="stat-card">
-            <div class="stat-card-label">Выполнение заданий</div>
-            <div id="stats-completion" class="stat-card-value">0%</div>
-          </article>
-        </div>
-
-        <section class="panel">
-          <div class="section-heading">
-            <h2>Успеваемость по предметам</h2>
-          </div>
-          <div id="statistics-subjects" class="statistics-list"></div>
-        </section>
-
-        <section class="panel">
-          <div class="section-heading">
-            <h2>Распределение оценок</h2>
-          </div>
-          <div id="statistics-distribution" class="distribution-chart"></div>
-        </section>
-      </section>
-
-      <!-- GOALS -->
-      <section id="page-goals" class="page hidden">
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">ЛИЧНОЕ РАЗВИТИЕ</div>
-            <h1>Мои цели</h1>
-            <p>Ставь цели и отслеживай свой прогресс.</p>
-          </div>
-          <button class="btn btn-primary" data-action="add-goal">
-            ＋ Новая цель
-          </button>
-        </div>
-
-        <div class="stats-grid">
-          <article class="stat-card">
-            <div class="stat-card-label">Всего целей</div>
-            <div id="goals-total" class="stat-card-value">0</div>
-          </article>
-          <article class="stat-card">
-            <div class="stat-card-label">Завершено</div>
-            <div id="goals-completed" class="stat-card-value">0</div>
-          </article>
-        </div>
-
-        <section class="panel">
-          <div id="goals-list" class="goals-list"></div>
-        </section>
-      </section>
-
-      <!-- PROFILE -->
-      <section id="page-profile" class="page hidden">
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">ЛИЧНАЯ ИНФОРМАЦИЯ</div>
-            <h1>Мой профиль</h1>
-            <p>Информация о твоём учебном аккаунте.</p>
-          </div>
-          <button class="btn btn-primary" data-action="edit-profile">
-            Изменить профиль
-          </button>
-        </div>
-
-        <section class="panel profile-panel">
-          <div id="profile-avatar" class="avatar profile-avatar">S</div>
-          <h2 id="profile-fullname">Ученик</h2>
-          <p id="profile-school-info">School OS</p>
-          <div id="profile-details" class="profile-details"></div>
-        </section>
-      </section>
-
-      <!-- SETTINGS -->
-      <section id="page-settings" class="page hidden">
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</div>
-            <h1>Настройки</h1>
-            <p>Управление приложением и данными.</p>
-          </div>
-        </div>
-
-        <section class="panel settings-section">
-          <h2>Внешний вид</h2>
-          <div class="setting-row">
-            <div>
-              <strong>Тема приложения</strong>
-              <p>Выбери оформление интерфейса.</p>
-            </div>
-            <select id="theme-select">
-              <option value="dark">Тёмная</option>
-              <option value="light">Светлая</option>
-              <option value="system">Системная</option>
-            </select>
-          </div>
-        </section>
-
-        <section class="panel settings-section">
-          <h2>Данные приложения</h2>
-          <div class="setting-row">
-            <div>
-              <strong>Экспорт данных</strong>
-              <p>Сохрани резервную копию School OS.</p>
-            </div>
-            <button class="btn btn-secondary" data-action="export-data">
-              Экспортировать
-            </button>
-          </div>
-
-          <div class="setting-row">
-            <div>
-              <strong>Импорт данных</strong>
-              <p>Восстанови данные из резервной копии.</p>
-            </div>
-            <button class="btn btn-secondary" data-action="import-data">
-              Импортировать
-            </button>
-            <input id="import-file" type="file" accept=".json" hidden>
-          </div>
-
-          <div class="setting-row danger-setting">
-            <div>
-              <strong>Сброс приложения</strong>
-              <p>Удаление локальных данных School OS.</p>
-            </div>
-            <button class="btn btn-danger" data-action="reset-data">
-              Сбросить
-            </button>
-          </div>
-        </section>
-
-        <div class="settings-version">
-          School OS 2.6 · Personal education system
-        </div>
-      </section>
-
-      <footer class="app-footer">
-        <span>School OS 2.6</span>
-        <span>Made for better learning.</span>
-      </footer>
-    </main>
-  </div>
-
-  <!-- UNIVERSAL MODAL -->
-  <div id="modal-overlay" class="modal-overlay hidden">
-    <div class="modal-window">
-      <div class="modal-header">
-        <div>
-          <div id="modal-eyebrow" class="eyebrow">РЕДАКТИРОВАНИЕ</div>
-          <h2 id="modal-title">Добавить</h2>
-        </div>
-        <button id="modal-close" class="icon-button" aria-label="Закрыть">
-          ×
-        </button>
-      </div>
-
-      <form id="modal-form">
-        <div id="modal-fields" class="modal-fields"></div>
-        <div class="modal-actions">
-          <button type="button" id="modal-cancel" class="btn btn-secondary">
-            Отмена
-          </button>
-          <button type="submit" id="modal-submit" class="btn btn-primary">
-            Сохранить
-          </button>
-        </div>
-      </form>
     </div>
-  </div>
 
-  <!-- CONFIRM MODAL -->
-  <div id="confirm-overlay" class="modal-overlay hidden">
-    <div class="modal-window confirm-window">
-      <div class="modal-header">
-        <h2 id="confirm-title">Подтверждение</h2>
-        <button id="confirm-close" class="icon-button">×</button>
-      </div>
-      <p id="confirm-message">Ты уверен?</p>
-      <div class="modal-actions">
-        <button id="confirm-cancel" class="btn btn-secondary">
-          Отмена
-        </button>
-        <button id="confirm-accept" class="btn btn-danger">
-          Подтвердить
-        </button>
-      </div>
-    </div>
-  </div>
+</div>
 
-  <!-- TOAST NOTIFICATIONS -->
-  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+<script src="app.js"></script>
 
 </body>
 </html>
