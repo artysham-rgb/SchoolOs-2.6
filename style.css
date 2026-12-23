@@ -148,7 +148,7 @@ body {
     font-size: 15px;
     line-height: 1.5;
 
-    overflow-x: hidden;
+     overflow-x: clip;
 
     transition:
         background var(--transition),
@@ -3020,4 +3020,47 @@ textarea {
             calc(var(--nav-height) + env(safe-area-inset-bottom) + 15px);
     }
 
+}
+/* ================= IOS PWA FIX ================= */
+
+html {
+    min-height: 100%;
+    -webkit-overflow-scrolling: touch;
+}
+
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: clip;
+}
+
+.app {
+    padding-top: calc(
+        var(--header-height) + env(safe-area-inset-top, 0px)
+    );
+}
+
+.app-header {
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    right: 0;
+
+    width: 100%;
+    z-index: 300;
+
+    flex-shrink: 0;
+}
+
+.side-menu {
+    padding-top: calc(24px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+
+    -webkit-overflow-scrolling: touch;
+}
+
+.bottom-navigation {
+    padding-bottom: calc(
+        9px + env(safe-area-inset-bottom, 0px)
+    );
 }
