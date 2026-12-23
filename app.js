@@ -1,126 +1,2814 @@
-/* =========================================================
-   SCHOOL OS 2.6 — application core
-   Local-first • Responsive • No attendance tracking
-   ========================================================= */
-(() => {
-  'use strict';
 
-  const VERSION = '2.6';
+'use strict';
+
+/* ============================================================
+   SCHOOL OS 2.6
+   Main application script
+   ============================================================ */
+
+(() => {
+  /* ----------------------------------------------------------
+     01. CONFIGURATION
+     ---------------------------------------------------------- */
+
+  const APP_VERSION = '2.6.0';
   const STORAGE_KEY = 'school_os_23_data';
-  const LEGACY_KEYS = ['schoolos_2_data_v2', 'school_os_24_data', 'school_os_25_data'];
-  const $ = (s, root = document) => root.querySelector(s);
-  const $$ = (s, root = document) => [...root.querySelectorAll(s)];
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const uid = () => (crypto?.randomUUID?.() || `id_${Date.now()}_${Math.random().toString(36).slice(2,9)}`);
-  const todayISO = () => new Date().toISOString().slice(0,10);
-  const dateObj = value => { const d = new Date(`${value || todayISO()}T12:00:00`); return Number.isNaN(+d) ? new Date() : d; };
-  const fmtDate = value => dateObj(value).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
-  const average = arr => arr.length ? arr.reduce((a,b)=>a + Number(b.value ?? b.grade ?? b),0)/arr.length : null;
-  const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
-  const SUBJECTS = ['Английский язык','Кембридж','Алгебра','Геометрия','Основы дизайна','Русский язык','Литература','История','Химия','Биология','География','Физика','Теория вероятности','Обществознание','Информатика','ОБЗР','Физкультура','Музыка','Технология ИКТ'];
-  const DAYS = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
-  const SHORT_DAYS = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-  const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-  const ACHIEVEMENTS = [
-    {id:'first-grade',icon:'🏅',title:'Первая оценка',desc:'Получи свою первую оценку.',test:d=>d.grades.length>=1},
-    {id:'seven-days',icon:'🔥',title:'Семь дней учёбы',desc:'Занимайся семь дней подряд.',test:d=>studyStreak(d)>=7},
-    {id:'average-45',icon:'⭐',title:'Средний балл 4.5',desc:'Достигни среднего балла 4.5.',test:d=>(average(d.grades)||0)>=4.5},
-    {id:'ten-homework',icon:'📚',title:'Десять заданий',desc:'Выполни десять домашних заданий.',test:d=>d.homework.filter(x=>x.completed).length>=10},
-    {id:'five-perfect',icon:'💯',title:'Пять пятёрок подряд',desc:'Получи пять пятёрок подряд.',test:d=>d.grades.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5).length===5&&d.grades.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5).every(x=>Number(x.value)===5)}
+  const LEGACY_KEYS = [
+    'school_os_23_data',
+    'school_os_24_data',
+    'school_os_25_data'
   ];
 
-  const defaultData = () => ({
-    version: VERSION,
-    profile:{firstName:'',lastName:'',className:'',schoolYear:'2026/2027',specialization:''},
-    settings:{theme:'dark',animations:true,gradeDisplay:'linear',homeWidgets:{average:true,grades:true,homework:true,schedule:true,goals:true,achievements:true},weeklyPush:false,pushDay:'sunday',pushTime:'18:00'},
-    grades:[], homework:[], events:[], goals:[], subjectGoals:{}, schedule:[], scheduleOverrides:{}, achievements:{}, welcomeCompleted:false
-  });
-  function loadData(){
-    for(const key of [STORAGE_KEY,...LEGACY_KEYS]){
-      try{const raw=localStorage.getItem(key);if(!raw)continue;const parsed=JSON.parse(raw);return normalize({...defaultData(),...parsed,profile:{...defaultData().profile,...parsed.profile},settings:{...defaultData().settings,...parsed.settings,homeWidgets:{...defaultData().settings.homeWidgets,...parsed.settings?.homeWidgets}}});}catch(e){console.warn('School OS: не удалось прочитать',key,e);}
+  const SUBJECTS = [
+    'Английский язык',
+    'Кембридж',
+    'Алгебра',
+    'Геометрия',
+    'Основы дизайна',
+    'Русский язык',
+    'Литература',
+    'История',
+    'Химия',
+    'Биология',
+    'География',
+    'Физика',
+    'Теория вероятности',
+    'Обществознание',
+    'Информатика',
+    'ОБЗР',
+    'Физкультура',
+    'Музыка',
+    'Технология ИКТ'
+  ];
+
+  const DAYS = [
+    'Понедельник',
+    'Вторник',
+    'Среда',
+    'Четверг',
+    'Пятница',
+    'Суббота',
+    'Воскресенье'
+  ];
+
+  const DEFAULT_WIDGETS = [
+    'average',
+    'grades',
+    'homework',
+    'schedule',
+    'goals',
+    'achievements'
+  ];
+
+  const DEFAULT_SETTINGS = {
+    theme: 'dark',
+    animations: true,
+    gradeDisplay: 'linear',
+    widgets: [...DEFAULT_WIDGETS],
+    weeklyPush: {
+      enabled: false,
+      day: 'sunday',
+      time: '18:00'
     }
-    return defaultData();
+  };
+
+  const $ = (selector, root = document) =>
+    root.querySelector(selector);
+
+  const $$ = (selector, root = document) =>
+    [...root.querySelectorAll(selector)];
+
+  const uid = () =>
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+
+  const todayISO = () => {
+    const date = new Date();
+    const offset = date.getTimezoneOffset();
+    return new Date(date.getTime() - offset * 60000)
+      .toISOString()
+      .slice(0, 10);
+  };
+
+  const escapeHTML = value =>
+    String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;'
+    })[char]);
+
+  const clamp = (value, min, max) =>
+    Math.min(max, Math.max(min, value));
+
+  const formatDate = (value, options = {}) => {
+    if (!value) return '—';
+
+    const date = new Date(`${value}T12:00:00`);
+
+    if (Number.isNaN(date.getTime())) return '—';
+
+    return date.toLocaleDateString('ru-RU', {
+      day: 'numeric',
+      month: 'long',
+      ...options
+    });
+  };
+
+  const getMonday = date => {
+    const result = new Date(date);
+    const day = result.getDay() || 7;
+    result.setDate(result.getDate() - day + 1);
+    result.setHours(0, 0, 0, 0);
+    return result;
+  };
+
+  const addDays = (date, amount) => {
+    const result = new Date(date);
+    result.setDate(result.getDate() + amount);
+    return result;
+  };
+
+  const dateISO = date => {
+    const offset = date.getTimezoneOffset();
+    return new Date(date.getTime() - offset * 60000)
+      .toISOString()
+      .slice(0, 10);
+  };
+
+  const average = values => {
+    if (!values.length) return 0;
+    return values.reduce((sum, value) => sum + Number(value), 0)
+      / values.length;
+  };
+
+  const gradeColor = value => {
+    if (value >= 4.5) return 'var(--green, #39c98a)';
+    if (value >= 3.5) return 'var(--accent, #6d8cff)';
+    if (value >= 2.5) return 'var(--orange, #e9a34b)';
+    return 'var(--red, #ed6675)';
+  };
+
+  const formatAverage = value =>
+    value ? value.toFixed(2).replace('.', ',') : '—';
+
+  /* ----------------------------------------------------------
+     02. DEFAULT DATA
+     ---------------------------------------------------------- */
+
+  function createDefaultData() {
+    return {
+      version: 6,
+      appVersion: APP_VERSION,
+
+      profile: {
+        firstName: '',
+        lastName: '',
+        className: '',
+        schoolYear: '',
+        specialization: '',
+        registered: false,
+        createdAt: null
+      },
+
+      subjects: SUBJECTS.map((name, index) => ({
+        id: `subject-${index + 1}`,
+        name,
+        goal: 5,
+        color: null
+      })),
+
+      grades: [],
+      homework: [],
+      schedule: [],
+      scheduleOverrides: [],
+      events: [],
+      goals: [],
+
+      settings: structuredCloneSafe(DEFAULT_SETTINGS),
+
+      metadata: {
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      }
+    };
   }
-  function normalize(d){
-    d.grades=Array.isArray(d.grades)?d.grades:[]; d.homework=Array.isArray(d.homework)?d.homework:[]; d.events=Array.isArray(d.events)?d.events:[]; d.goals=Array.isArray(d.goals)?d.goals:[]; d.schedule=Array.isArray(d.schedule)?d.schedule:[]; d.subjectGoals=d.subjectGoals||{}; d.scheduleOverrides=d.scheduleOverrides||{}; d.achievements=d.achievements||{};
-    d.grades=d.grades.map(x=>({...x,id:x.id||uid(),subject:x.subject||'Без предмета',value:clamp(Number(x.value??x.grade??3),2,5),date:x.date||todayISO(),type:x.type||'Обычная'}));
-    d.homework=d.homework.map(x=>({...x,id:x.id||uid(),title:x.title||x.name||'Домашнее задание',subject:x.subject||'',date:x.date||todayISO(),completed:!!x.completed}));
-    d.events=d.events.map(x=>({...x,id:x.id||uid(),title:x.title||'Событие',date:x.date||todayISO()}));
-    d.goals=d.goals.map(x=>({...x,id:x.id||uid(),title:x.title||'Учебная цель',completed:!!x.completed}));
-    d.settings.gradeDisplay=d.settings.gradeDisplay==='gauge'?'gauge':'linear';
-    return d;
+
+  function structuredCloneSafe(value) {
+    return JSON.parse(JSON.stringify(value));
   }
-  let data=loadData(), activeSubject=null, weekOffset=0, calendarDate=new Date(), selectedCalendarDate=todayISO(), currentPage='home', editingId=null;
-  function save(){data.version=VERSION;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data));}catch(e){toast('Не удалось сохранить данные','error');console.error(e);}}
-  function toast(message,type='success'){
-    let host=$('#toast-container');if(!host){host=document.createElement('div');host.id='toast-container';document.body.append(host);}
-    const el=document.createElement('div');el.className=`toast toast-${type}`;el.textContent=message;host.append(el);requestAnimationFrame(()=>el.classList.add('show'));setTimeout(()=>{el.classList.remove('show');setTimeout(()=>el.remove(),250);},2600);
+
+  /* ----------------------------------------------------------
+     03. STORAGE AND MIGRATION
+     ---------------------------------------------------------- */
+
+  function normalizeData(raw) {
+    const defaults = createDefaultData();
+
+    if (!raw || typeof raw !== 'object') {
+      return defaults;
+    }
+
+    const result = {
+      ...defaults,
+      ...raw,
+
+      profile: {
+        ...defaults.profile,
+        ...(raw.profile || {})
+      },
+
+      subjects: Array.isArray(raw.subjects)
+        ? raw.subjects
+        : defaults.subjects,
+
+      grades: Array.isArray(raw.grades)
+        ? raw.grades
+        : [],
+
+      homework: Array.isArray(raw.homework)
+        ? raw.homework
+        : [],
+
+      schedule: Array.isArray(raw.schedule)
+        ? raw.schedule
+        : [],
+
+      scheduleOverrides: Array.isArray(raw.scheduleOverrides)
+        ? raw.scheduleOverrides
+        : [],
+
+      events: Array.isArray(raw.events)
+        ? raw.events
+        : [],
+
+      goals: Array.isArray(raw.goals)
+        ? raw.goals
+        : [],
+
+      settings: {
+        ...defaults.settings,
+        ...(raw.settings || {}),
+        weeklyPush: {
+          ...defaults.settings.weeklyPush,
+          ...(raw.settings?.weeklyPush || {})
+        }
+      },
+
+      metadata: {
+        ...defaults.metadata,
+        ...(raw.metadata || {})
+      }
+    };
+
+    result.grades = result.grades.filter(grade =>
+      grade &&
+      grade.id &&
+      grade.subjectId &&
+      Number(grade.value) >= 1 &&
+      Number(grade.value) <= 5
+    );
+
+    result.homework = result.homework.filter(item =>
+      item && item.id && item.title
+    );
+
+    result.settings.widgets = Array.isArray(
+      result.settings.widgets
+    )
+      ? result.settings.widgets
+      : [...DEFAULT_WIDGETS];
+
+    return result;
   }
-  function setTheme(theme){data.settings.theme=theme;const actual=theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):theme;document.documentElement.dataset.theme=actual;document.documentElement.style.colorScheme=actual;save();}
-  function applySettings(){setTheme(data.settings.theme||'dark');document.documentElement.classList.toggle('no-animations',!data.settings.animations);}
-  function allGrades(subject){return data.grades.filter(g=>!subject||g.subject===subject);}
-  function avgSubject(subject){return average(allGrades(subject));}
-  function gradeLabel(n){if(n===null)return '—';return n>=4.5?'Отлично':n>=3.5?'Хорошо':n>=2.5?'Удовлетворительно':'Нужно подтянуть';}
-  function gradeColor(n){return n===null?'var(--muted)':n>=4.5?'var(--success)':n>=3.5?'var(--accent)':n>=2.5?'var(--warning)':'var(--danger)';}
-  function studyStreak(d=data){const days=new Set(d.grades.map(x=>x.date).concat(d.homework.filter(x=>x.completed).map(x=>x.completedAt||x.date)));let count=0,cur=new Date();cur.setHours(12,0,0,0);if(!days.has(cur.toISOString().slice(0,10)))cur.setDate(cur.getDate()-1);while(days.has(cur.toISOString().slice(0,10))){count++;cur.setDate(cur.getDate()-1);}return count;}
-  function checkAchievements(){ACHIEVEMENTS.forEach(a=>{if(a.test(data))data.achievements[a.id]=true;});save();}
-  function renderGauge(value){const v=value===null?0:clamp(value/5,0,1),len=157.08*v;return `<div class="average-gauge" role="img" aria-label="Средний балл ${value===null?'нет оценок':value.toFixed(2)} из 5"><svg viewBox="0 0 220 126" aria-hidden="true"><path class="gauge-track" d="M25 110 A85 85 0 0 1 195 110"/><path class="gauge-progress" d="M25 110 A85 85 0 0 1 195 110" style="stroke-dasharray:${len} 267"/></svg><div class="gauge-center"><strong>${value===null?'—':value.toFixed(2)}</strong><span>СРЕДНИЙ БАЛЛ</span></div></div>`;}
-  function renderAverage(value,extra=''){const text=value===null?'—':value.toFixed(2);if(data.settings.gradeDisplay==='gauge')return `<div class="average-display ${extra}">${renderGauge(value)}</div>`;return `<div class="average-display ${extra}"><div class="average-number">${text}<small>/ 5</small></div><div class="average-track"><span style="width:${value===null?0:value/5*100}%;background:${gradeColor(value)}"></span></div><div class="average-caption">${gradeLabel(value)}</div></div>`;}
-  function ensureAverageTarget(){const value=$('#overall-average');if(value&&!$('#overall-average-display')){const box=document.createElement('div');box.id='overall-average-display';box.className='average-display-host';value.insertAdjacentElement('afterend',box);}}
-  function renderGradeSummary(){ensureAverageTarget();const av=average(data.grades),v=$('#overall-average');if(v)v.textContent=av===null?'—':av.toFixed(2);const host=$('#overall-average-display');if(host)host.innerHTML=renderAverage(av);const count=$('#subjects-count');if(count)count.textContent=new Set(data.grades.map(g=>g.subject)).size;}
-  function page(id){currentPage=id;$$('[data-page],.page').forEach(p=>{const key=p.dataset.page||p.id?.replace(/^page-/,'');p.classList.toggle('active',key===id||p.id===`page-${id}`);});$$('[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===id));$$('.nav-link,.bottom-nav-item').forEach(n=>n.classList.toggle('active',(n.dataset.page||n.dataset.target)===id));const title=$('[data-page-title]');if(title)title.textContent=({home:'Главная',grades:'Оценки',statistics:'Статистика',subject:'Предмет',profile:'Профиль',homework:'Домашние задания',calendar:'Календарь',goals:'Цели',achievements:'Достижения',settings:'Настройки',backup:'Резервная копия'}[id]||'School OS');renderAll();window.scrollTo({top:0,behavior:data.settings.animations?'smooth':'auto'});}
-  function modal(title,body){let overlay=$('#modal-overlay');if(!overlay){overlay=document.createElement('div');overlay.id='modal-overlay';overlay.className='modal-overlay';overlay.innerHTML='<section id="modal-container" class="modal-card" role="dialog" aria-modal="true"><button class="modal-close" data-action="close-modal" aria-label="Закрыть">×</button><h2 id="modal-title"></h2><div id="modal-content"></div></section>';document.body.append(overlay);}$('#modal-title',overlay).textContent=title;$('#modal-content',overlay).innerHTML=body;overlay.classList.add('open');document.body.classList.add('modal-open');}
-  function closeModal(){const m=$('#modal-overlay');m?.classList.remove('open');document.body.classList.remove('modal-open');editingId=null;}
-  const field=(label,name,value='',type='text',attrs='')=>`<label class="field"><span>${label}</span><input name="${name}" type="${type}" value="${esc(value)}" ${attrs}></label>`;
-  const selectField=(label,name,options,value='')=>`<label class="field"><span>${label}</span><select name="${name}">${options.map(x=>`<option value="${esc(x)}" ${x===value?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
-  function openGradeForm(id=null,subject=''){const item=id?data.grades.find(x=>x.id===id):null;editingId=id;modal(item?'Изменить оценку':'Новая оценка',`<form id="entity-form" data-form="grade">${selectField('Предмет','subject',[...new Set([...SUBJECTS,...data.grades.map(x=>x.subject)])],item?.subject||subject||SUBJECTS[0])}<div class="form-grid">${selectField('Оценка','value',['2','3','4','5'],String(item?.value||5))}${selectField('Тип работы','type',['Обычная','Самостоятельная','Контрольная','Проверочная','Домашняя работа','Проект','Ответ у доски'],item?.type||'Обычная')}</div>${field('Дата','date',item?.date||todayISO(),'date')}<div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Отмена</button>${item?'<button type="button" class="btn btn-danger" data-action="delete-grade" data-id="'+id+'">Удалить</button>':''}<button class="btn btn-primary" type="submit">Сохранить</button></div></form>`);}
-  function openHomeworkForm(id=null){const x=id?data.homework.find(v=>v.id===id):null;editingId=id;modal(x?'Изменить задание':'Новое домашнее задание',`<form id="entity-form" data-form="homework">${field('Название','title',x?.title||'','text','required')}${selectField('Предмет','subject',[...new Set([...SUBJECTS,...data.grades.map(g=>g.subject)])],x?.subject||SUBJECTS[0])}${field('Описание','description',x?.description||'')}${field('Срок выполнения','date',x?.date||todayISO(),'date','required')}<div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Отмена</button>${x?`<button type="button" class="btn btn-danger" data-action="delete-homework" data-id="${id}">Удалить</button>`:''}<button class="btn btn-primary">Сохранить</button></div></form>`);}
-  function openEventForm(id=null){const x=id?data.events.find(v=>v.id===id):null;editingId=id;modal(x?'Изменить событие':'Новое событие',`<form id="entity-form" data-form="event">${field('Название','title',x?.title||'','text','required')}${field('Дата','date',x?.date||selectedCalendarDate,'date','required')}${field('Описание','description',x?.description||'')}<div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Отмена</button>${x?`<button type="button" class="btn btn-danger" data-action="delete-event" data-id="${id}">Удалить</button>`:''}<button class="btn btn-primary">Сохранить</button></div></form>`);}
-  function openGoalForm(id=null){const x=id?data.goals.find(v=>v.id===id):null;editingId=id;modal(x?'Изменить цель':'Новая цель',`<form id="entity-form" data-form="goal">${field('Название цели','title',x?.title||'','text','required')}${field('Описание','description',x?.description||'')}${field('Срок','date',x?.date||todayISO(),'date')}<div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Отмена</button>${x?`<button type="button" class="btn btn-danger" data-action="delete-goal" data-id="${id}">Удалить</button>`:''}<button class="btn btn-primary">Сохранить</button></div></form>`);}
-  function openScheduleEditor(){const rows=data.schedule.length?data.schedule:[];modal('Редактор расписания',`<div class="modal-intro">Добавляй уроки по дням. Изменения сохраняются на этом устройстве.</div><div id="schedule-editor-list">${rows.map((x,i)=>scheduleEditorRow(x,i)).join('')}</div><button class="btn btn-secondary full-width" data-action="add-schedule-row">＋ Добавить урок</button><div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">Закрыть</button><button class="btn btn-primary" data-action="save-schedule">Сохранить расписание</button></div>`);}
-  function scheduleEditorRow(x={},i){return `<div class="schedule-edit-row" data-row="${i}"><select data-k="day">${DAYS.slice(0,6).map((d,j)=>`<option value="${j}" ${Number(x.day)===j?'selected':''}>${d}</option>`).join('')}</select><input data-k="time" type="time" value="${esc(x.time||'09:00')}"><input data-k="subject" placeholder="Предмет" value="${esc(x.subject||'')}"><input data-k="room" placeholder="Кабинет" value="${esc(x.room||'')}"><button class="icon-btn danger" data-action="remove-schedule-row" aria-label="Удалить">×</button></div>`;}
-  function renderHome(){const now=new Date(),monday=new Date(now);monday.setDate(now.getDate()-((now.getDay()+6)%7)+weekOffset*7);const days=Array.from({length:7},(_,i)=>{const d=new Date(monday);d.setDate(monday.getDate()+i);return d;});const week=$('#week-calendar');if(week)week.innerHTML=days.map(d=>`<button class="week-day ${d.toDateString()===now.toDateString()?'today':''}" data-action="select-home-date" data-date="${d.toISOString().slice(0,10)}"><span>${SHORT_DAYS[(d.getDay()+6)%7]}</span><strong>${d.getDate()}</strong></button>`).join('');const date=window.__schoolSelectedDate||todayISO();const list=$('#schedule-list');if(list){const lessons=data.schedule.filter(x=>Number(x.day)===((dateObj(date).getDay()+6)%7));list.innerHTML=lessons.length?lessons.sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(x=>`<article class="lesson-card"><time>${esc(x.time||'—')}</time><div><strong>${esc(x.subject||'Урок')}</strong><small>${esc(x.room||'')}</small></div></article>`).join(''):'<div class="empty-state">На этот день уроки не добавлены.</div>';}
-    const dateLabel=$('[data-selected-date]');if(dateLabel)dateLabel.textContent=fmtDate(date);
+
+  function loadData() {
+    for (const key of LEGACY_KEYS) {
+      try {
+        const saved = localStorage.getItem(key);
+
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return normalizeData(parsed);
+        }
+      } catch (error) {
+        console.warn('School OS: не удалось прочитать данные', error);
+      }
+    }
+
+    return createDefaultData();
+  }
+
+  let data = loadData();
+
+  let state = {
+    currentPage: 'dashboard',
+    activeSubject: null,
+    selectedDate: todayISO(),
+    weekStart: getMonday(new Date()),
+    calendarDate: new Date(),
+    calendarSelectedDate: todayISO(),
+    homeworkFilter: 'all',
+    editingGradeId: null,
+    editingHomeworkId: null,
+    editingEventId: null,
+    editingGoalId: null,
+    activeLessonDate: todayISO()
+  };
+
+  let saveTimeout = null;
+
+  function saveData() {
+    clearTimeout(saveTimeout);
+
+    saveTimeout = setTimeout(() => {
+      try {
+        data.metadata.updatedAt = new Date().toISOString();
+
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify(data)
+        );
+
+        document.dispatchEvent(
+          new CustomEvent('schoolos:data-saved')
+        );
+      } catch (error) {
+        console.error('School OS: ошибка сохранения', error);
+        showToast(
+          'Не удалось сохранить данные. Возможно, память браузера заполнена.',
+          'error'
+        );
+      }
+    }, 120);
+  }
+
+  function updateData(callback) {
+    callback(data);
+    saveData();
+    renderApplication();
+  }
+
+  /* ----------------------------------------------------------
+     04. TOAST NOTIFICATIONS
+     ---------------------------------------------------------- */
+
+  function showToast(message, type = 'success') {
+    let container = $('.toast-container');
+
+    if (!container) {
+      container = document.createElement('div');
+      container.className = 'toast-container';
+      document.body.appendChild(container);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+
+    toast.innerHTML = `
+      <span class="toast-message">
+        ${escapeHTML(message)}
+      </span>
+    `;
+
+    container.appendChild(toast);
+
+    requestAnimationFrame(() => {
+      toast.classList.add('visible');
+    });
+
+    setTimeout(() => {
+      toast.classList.remove('visible');
+
+      setTimeout(() => toast.remove(), 300);
+    }, 3200);
+  }
+
+  /* ----------------------------------------------------------
+     05. MODAL SYSTEM
+     ---------------------------------------------------------- */
+
+  function openModal(title, content, options = {}) {
+    let overlay = $('#modal-overlay');
+
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'modal-overlay';
+      overlay.className = 'modal-overlay';
+
+      overlay.innerHTML = `
+        <div class="modal-container" id="modal-container">
+          <div class="modal-header">
+            <h2 id="modal-title"></h2>
+            <button type="button"
+              class="modal-close"
+              id="modal-close"
+              aria-label="Закрыть">×</button>
+          </div>
+          <div class="modal-content" id="modal-content"></div>
+        </div>
+      `;
+
+      document.body.appendChild(overlay);
+    }
+
+    $('#modal-title', overlay).textContent = title;
+    $('#modal-content', overlay).innerHTML = content;
+
+    overlay.classList.add('active');
+    document.body.classList.add('modal-open');
+
+    $('#modal-close', overlay).onclick = closeModal;
+
+    overlay.onclick = event => {
+      if (
+        event.target === overlay &&
+        options.closeOnBackdrop !== false
+      ) {
+        closeModal();
+      }
+    };
+
+    document.onkeydown = event => {
+      if (event.key === 'Escape') closeModal();
+    };
+
+    if (typeof options.onOpen === 'function') {
+      options.onOpen(overlay);
+    }
+
+    return overlay;
+  }
+
+  function closeModal() {
+    const overlay = $('#modal-overlay');
+
+    if (!overlay) return;
+
+    overlay.classList.remove('active');
+    document.body.classList.remove('modal-open');
+  }
+
+  function confirmAction(message, callback) {
+    openModal(
+      'Подтверждение',
+      `
+        <p>${escapeHTML(message)}</p>
+        <div class="modal-actions">
+          <button class="secondary-button"
+            type="button"
+            id="confirm-cancel">
+            Отмена
+          </button>
+          <button class="danger-button"
+            type="button"
+            id="confirm-accept">
+            Подтвердить
+          </button>
+        </div>
+      `
+    );
+
+    $('#confirm-cancel').onclick = closeModal;
+
+    $('#confirm-accept').onclick = () => {
+      closeModal();
+      callback();
+    };
+  }
+
+  /* ----------------------------------------------------------
+     06. PROFILE AND ONBOARDING
+     ---------------------------------------------------------- */
+
+  function initOnboarding() {
+    const onboarding = $('#onboarding');
+    const welcome = $('#onboarding-welcome');
+    const setup = $('#onboarding-setup');
+    const nextButton = $('#welcome-next-button');
+    const profileForm = $('#profile-form');
+
+    if (!onboarding) return;
+
+    if (data.profile.registered) {
+      onboarding.classList.remove('active');
+      onboarding.style.display = 'none';
+      return;
+    }
+
+    onboarding.style.display = 'flex';
+    onboarding.classList.add('active');
+
+    if (nextButton) {
+      nextButton.onclick = () => {
+        welcome?.classList.remove('active');
+        setup?.classList.add('active');
+      };
+    }
+
+    if (profileForm) {
+      profileForm.onsubmit = event => {
+        event.preventDefault();
+
+        const form = new FormData(profileForm);
+
+        const profile = {
+          firstName: String(
+            form.get('firstName') ||
+            form.get('first-name') ||
+            ''
+          ).trim(),
+
+          lastName: String(
+            form.get('lastName') ||
+            form.get('last-name') ||
+            ''
+          ).trim(),
+
+          className: String(
+            form.get('className') ||
+            form.get('class') ||
+            ''
+          ).trim(),
+
+          schoolYear: String(
+            form.get('schoolYear') ||
+            form.get('school-year') ||
+            ''
+          ).trim(),
+
+          specialization: String(
+            form.get('specialization') || ''
+          ).trim(),
+
+          registered: true,
+          createdAt: new Date().toISOString()
+        };
+
+        if (!profile.firstName || !profile.className) {
+          showToast(
+            'Заполните имя и класс.',
+            'error'
+          );
+          return;
+        }
+
+        data.profile = {
+          ...data.profile,
+          ...profile
+        };
+
+        saveData();
+
+        onboarding.classList.remove('active');
+        onboarding.style.display = 'none';
+
+        showToast('Добро пожаловать в School OS!');
+        renderApplication();
+      };
+    }
+  }
+
+  /* ----------------------------------------------------------
+     07. SUBJECT HELPERS
+     ---------------------------------------------------------- */
+
+  function getSubject(subjectId) {
+    return data.subjects.find(
+      subject => subject.id === subjectId
+    );
+  }
+
+  function getSubjectGrades(subjectId) {
+    return data.grades
+      .filter(grade => grade.subjectId === subjectId)
+      .sort((a, b) => {
+        return new Date(b.date) - new Date(a.date);
+      });
+  }
+
+  function getSubjectAverage(subjectId) {
+    const grades = getSubjectGrades(subjectId);
+
+    return average(
+      grades.map(grade => Number(grade.value))
+    );
+  }
+
+  function getOverallAverage() {
+    const values = data.subjects
+      .map(subject => getSubjectAverage(subject.id))
+      .filter(value => value > 0);
+
+    return average(values);
+  }
+
+  function getAllGradesCount() {
+    return data.grades.length;
+  }
+
+  function getSubjectGradeCount(subjectId) {
+    return data.grades.filter(
+      grade => grade.subjectId === subjectId
+    ).length;
+  }
+
+  /* ----------------------------------------------------------
+     08. GRADES CRUD
+     ---------------------------------------------------------- */
+
+  function openGradeModal(subjectId = null, gradeId = null) {
+    const existing = gradeId
+      ? data.grades.find(grade => grade.id === gradeId)
+      : null;
+
+    const selectedSubject = subjectId ||
+      existing?.subjectId ||
+      data.subjects[0]?.id;
+
+    const subjectOptions = data.subjects.map(subject => `
+      <option value="${escapeHTML(subject.id)}"
+        ${subject.id === selectedSubject ? 'selected' : ''}>
+        ${escapeHTML(subject.name)}
+      </option>
+    `).join('');
+
+    openModal(
+      existing ? 'Редактировать оценку' : 'Новая оценка',
+      `
+        <form id="grade-form" class="modal-form">
+          <label>
+            Предмет
+            <select name="subjectId" required>
+              ${subjectOptions}
+            </select>
+          </label>
+
+          <label>
+            Оценка
+            <select name="value" required>
+              ${[5, 4, 3, 2, 1].map(value => `
+                <option value="${value}"
+                  ${Number(existing?.value) === value ? 'selected' : ''}>
+                  ${value}
+                </option>
+              `).join('')}
+            </select>
+          </label>
+
+          <label>
+            Тип работы
+            <select name="type">
+              ${['Обычная оценка', 'Контрольная', 'Самостоятельная',
+                'Домашняя работа', 'Тест', 'Проект', 'Ответ у доски']
+                .map(type => `
+                  <option ${existing?.type === type ? 'selected' : ''}>
+                    ${type}
+                  </option>
+                `).join('')}
+            </select>
+          </label>
+
+          <label>
+            Дата
+            <input name="date" type="date"
+              value="${escapeHTML(existing?.date || todayISO())}"
+              required>
+          </label>
+
+          <label>
+            Комментарий
+            <textarea name="comment"
+              placeholder="Необязательно">${escapeHTML(existing?.comment || '')}</textarea>
+          </label>
+
+          <div class="modal-actions">
+            <button type="button"
+              class="secondary-button"
+              id="grade-cancel">Отмена</button>
+            <button type="submit" class="primary-button">
+              ${existing ? 'Сохранить изменения' : 'Добавить оценку'}
+            </button>
+          </div>
+        </form>
+      `
+    );
+
+    $('#grade-cancel').onclick = closeModal;
+
+    $('#grade-form').onsubmit = event => {
+      event.preventDefault();
+
+      const form = new FormData(event.currentTarget);
+
+      const grade = {
+        id: existing?.id || uid(),
+        subjectId: String(form.get('subjectId')),
+        value: Number(form.get('value')),
+        type: String(form.get('type')),
+        date: String(form.get('date')),
+        comment: String(form.get('comment') || ''),
+        updatedAt: new Date().toISOString()
+      };
+
+      if (
+        !grade.subjectId ||
+        !Number.isInteger(grade.value) ||
+        grade.value < 1 ||
+        grade.value > 5 ||
+        !grade.date
+      ) {
+        showToast('Проверьте введённые данные.', 'error');
+        return;
+      }
+
+      if (existing) {
+        const index = data.grades.findIndex(
+          item => item.id === existing.id
+        );
+
+        if (index !== -1) data.grades[index] = grade;
+      } else {
+        data.grades.push(grade);
+      }
+
+      closeModal();
+      saveData();
+      renderApplication();
+
+      showToast(
+        existing ? 'Оценка обновлена.' : 'Оценка добавлена.'
+      );
+    };
+  }
+
+  function deleteGrade(gradeId) {
+    confirmAction('Удалить эту оценку?', () => {
+      data.grades = data.grades.filter(
+        grade => grade.id !== gradeId
+      );
+
+      saveData();
+      renderApplication();
+      showToast('Оценка удалена.');
+    });
+  }
+
+  /* ----------------------------------------------------------
+     09. AVERAGE DISPLAY SYSTEM
+     Linear + semi-circular SVG gauge
+     ---------------------------------------------------------- */
+
+  function renderAverageDisplays() {
+    const value = getOverallAverage();
+    const percentage = value > 0
+      ? clamp(value / 5 * 100, 0, 100)
+      : 0;
+
+    const linear = $('#dashboard-average-linear');
+    const gauge = $('#dashboard-average-gauge');
+
+    if (linear) {
+      linear.innerHTML = `
+        <div class="average-linear-display">
+          <div class="average-linear-heading">
+            <span>Средний балл</span>
+            <strong>${formatAverage(value)}</strong>
+          </div>
+
+          <div class="average-linear-track">
+            <div class="average-linear-fill"
+              style="width:${percentage}%;
+              background:${gradeColor(value)}">
+            </div>
+          </div>
+
+          <div class="average-linear-scale">
+            <span>0</span>
+            <span>1</span>
+            <span>2</span>
+            <span>3</span>
+            <span>4</span>
+            <span>5</span>
+          </div>
+        </div>
+      `;
+    }
+
+    if (gauge) {
+      const radius = 72;
+      const circumference = Math.PI * radius;
+      const progress = circumference * (1 - percentage / 100);
+
+      gauge.innerHTML = `
+        <div class="average-gauge-display">
+          <svg viewBox="0 0 180 112"
+            class="average-gauge-svg"
+            role="img"
+            aria-label="Средний балл ${formatAverage(value)} из 5">
+
+            <path
+              d="M 18 94 A 72 72 0 0 1 162 94"
+              fill="none"
+              stroke="var(--surface-tertiary, #303744)"
+              stroke-width="13"
+              stroke-linecap="round"/>
+
+            <path
+              d="M 18 94 A 72 72 0 0 1 162 94"
+              fill="none"
+              stroke="${gradeColor(value)}"
+              stroke-width="13"
+              stroke-linecap="round"
+              stroke-dasharray="${circumference}"
+              stroke-dashoffset="${progress}"
+              class="gauge-progress"/>
+
+            <text x="90" y="77"
+              text-anchor="middle"
+              class="gauge-value">
+              ${formatAverage(value)}
+            </text>
+
+            <text x="90" y="98"
+              text-anchor="middle"
+              class="gauge-caption">
+              ИЗ 5.00
+            </text>
+          </svg>
+        </div>
+      `;
+    }
+
+    const averageElement = $('#overall-average');
+
+    if (averageElement) {
+      averageElement.textContent = formatAverage(value);
+    }
+
+    document.documentElement.dataset.gradeDisplay =
+      data.settings.gradeDisplay;
+
+    if (linear) {
+      linear.style.display =
+        data.settings.gradeDisplay === 'linear' ? '' : 'none';
+    }
+
+    if (gauge) {
+      gauge.style.display =
+        data.settings.gradeDisplay === 'gauge' ? '' : 'none';
+    }
+  }
+
+  function setGradeDisplay(display) {
+    if (!['linear', 'gauge'].includes(display)) return;
+
+    data.settings.gradeDisplay = display;
+
+    saveData();
+    renderAverageDisplays();
+
+    const linearButton = $('#grade-display-linear');
+    const gaugeButton = $('#grade-display-gauge');
+
+    linearButton?.classList.toggle(
+      'active',
+      display === 'linear'
+    );
+
+    gaugeButton?.classList.toggle(
+      'active',
+      display === 'gauge'
+    );
+  }
+
+  /* ----------------------------------------------------------
+     10. SUBJECTS PAGE
+     ---------------------------------------------------------- */
+
+  function renderSubjects() {
+    const container = $('#subjects-list');
+    const countElement = $('#subjects-count');
+
+    if (countElement) {
+      countElement.textContent = data.subjects.length;
+    }
+
+    if (!container) return;
+
+    container.innerHTML = data.subjects.map(subject => {
+      const grades = getSubjectGrades(subject.id);
+      const avg = getSubjectAverage(subject.id);
+
+      return `
+        <article class="subject-card"
+          data-subject-id="${escapeHTML(subject.id)}">
+
+          <div class="subject-card-header">
+            <h3>${escapeHTML(subject.name)}</h3>
+            <span class="subject-average"
+              style="color:${gradeColor(avg)}">
+              ${formatAverage(avg)}
+            </span>
+          </div>
+
+          <div class="subject-card-info">
+            <span>${grades.length} оценок</span>
+            <span>Цель: ${subject.goal || 5}</span>
+          </div>
+
+          <div class="subject-progress-track">
+            <div class="subject-progress-fill"
+              style="width:${avg / 5 * 100}%;
+              background:${gradeColor(avg)}">
+            </div>
+          </div>
+
+          <button type="button"
+            class="secondary-button subject-open-button"
+            data-action="open-subject"
+            data-id="${escapeHTML(subject.id)}">
+            Открыть предмет
+          </button>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderSubjectDetails(subjectId) {
+    const subject = getSubject(subjectId);
+    if (!subject) return;
+
+    state.activeSubject = subjectId;
+
+    const grades = getSubjectGrades(subjectId);
+    const avg = getSubjectAverage(subjectId);
+
+    const setText = (selector, value) => {
+      const element = $(selector);
+      if (element) element.textContent = value;
+    };
+
+    setText('#subject-title', subject.name);
+    setText('#subject-grade', formatAverage(avg));
+    setText('#subject-average', formatAverage(avg));
+    setText('#subject-progress', `${Math.round(avg / 5 * 100)}%`);
+    setText(
+      '#subject-average-description',
+      grades.length
+        ? `${grades.length} оценок в журнале`
+        : 'Пока нет оценок'
+    );
+
+    setText('#subject-goal-value', String(subject.goal || 5));
+
+    const history = $('#grade-history');
+
+    if (history) {
+      history.innerHTML = grades.length
+        ? grades.map(grade => `
+            <div class="grade-history-item">
+              <div class="grade-history-main">
+                <strong style="color:${gradeColor(grade.value)}">
+                  ${grade.value}
+                </strong>
+                <span>${escapeHTML(grade.type || 'Оценка')}</span>
+              </div>
+
+              <div class="grade-history-date">
+                ${formatDate(grade.date)}
+              </div>
+
+              <div class="grade-history-actions">
+                <button type="button"
+                  data-action="edit-grade"
+                  data-id="${escapeHTML(grade.id)}">
+                  Изменить
+                </button>
+
+                <button type="button"
+                  data-action="delete-grade"
+                  data-id="${escapeHTML(grade.id)}">
+                  Удалить
+                </button>
+              </div>
+            </div>
+          `).join('')
+        : '<p class="empty-state">Оценок пока нет.</p>';
+    }
+
+    renderSubjectChart(subjectId);
+    renderSubjectHomework(subjectId);
+  }
+
+  function renderSubjectChart(subjectId) {
+    const container = $('#subject-chart');
+    if (!container) return;
+
+    const grades = getSubjectGrades(subjectId)
+      .slice(0, 12)
+      .reverse();
+
+    if (!grades.length) {
+      container.innerHTML =
+        '<p class="empty-state">График появится после добавления оценок.</p>';
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="simple-grade-chart">
+        ${grades.map(grade => `
+          <div class="chart-column">
+            <div class="chart-bar"
+              style="height:${grade.value * 18}%;
+              background:${gradeColor(grade.value)}">
+              <span>${grade.value}</span>
+            </div>
+            <small>${formatDate(grade.date, {
+              day: 'numeric',
+              month: 'short'
+            })}</small>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  /* ----------------------------------------------------------
+     11. HOMEWORK CRUD
+     ---------------------------------------------------------- */
+
+  function openHomeworkModal(homeworkId = null) {
+    const existing = homeworkId
+      ? data.homework.find(item => item.id === homeworkId)
+      : null;
+
+    openModal(
+      existing ? 'Редактировать задание' : 'Новое домашнее задание',
+      `
+        <form id="homework-form" class="modal-form">
+          <label>
+            Название
+            <input name="title"
+              value="${escapeHTML(existing?.title || '')}"
+              placeholder="Например, упражнения 5–8"
+              required>
+          </label>
+
+          <label>
+            Предмет
+            <select name="subjectId" required>
+              ${data.subjects.map(subject => `
+                <option value="${escapeHTML(subject.id)}"
+                  ${subject.id === existing?.subjectId ? 'selected' : ''}>
+                  ${escapeHTML(subject.name)}
+                </option>
+              `).join('')}
+            </select>
+          </label>
+
+          <label>
+            Описание
+            <textarea name="description"
+              placeholder="Подробности задания">${escapeHTML(existing?.description || '')}</textarea>
+          </label>
+
+          <label>
+            Дата выполнения
+            <input name="date" type="date"
+              value="${escapeHTML(existing?.date || todayISO())}"
+              required>
+          </label>
+
+          <div class="modal-actions">
+            <button type="button"
+              class="secondary-button"
+              id="homework-cancel">Отмена</button>
+            <button type="submit" class="primary-button">
+              ${existing ? 'Сохранить' : 'Добавить задание'}
+            </button>
+          </div>
+        </form>
+      `
+    );
+
+    $('#homework-cancel').onclick = closeModal;
+
+    $('#homework-form').onsubmit = event => {
+      event.preventDefault();
+
+      const form = new FormData(event.currentTarget);
+
+      const item = {
+        id: existing?.id || uid(),
+        title: String(form.get('title')).trim(),
+        subjectId: String(form.get('subjectId')),
+        description: String(form.get('description') || ''),
+        date: String(form.get('date')),
+        completed: existing?.completed || false,
+        completedAt: existing?.completedAt || null,
+        createdAt: existing?.createdAt || new Date().toISOString()
+      };
+
+      if (!item.title || !item.date) {
+        showToast('Заполните обязательные поля.', 'error');
+        return;
+      }
+
+      if (existing) {
+        const index = data.homework.findIndex(
+          homework => homework.id === existing.id
+        );
+
+        if (index !== -1) data.homework[index] = item;
+      } else {
+        data.homework.push(item);
+      }
+
+      closeModal();
+      saveData();
+      renderApplication();
+
+      showToast(
+        existing ? 'Задание обновлено.' : 'Задание добавлено.'
+      );
+    };
+  }
+
+  function toggleHomework(homeworkId) {
+    const item = data.homework.find(
+      homework => homework.id === homeworkId
+    );
+
+    if (!item) return;
+
+    item.completed = !item.completed;
+    item.completedAt = item.completed
+      ? todayISO()
+      : null;
+
+    saveData();
+    renderApplication();
+
+    showToast(
+      item.completed
+        ? 'Задание выполнено!'
+        : 'Статус задания изменён.'
+    );
+  }
+
+  function deleteHomework(homeworkId) {
+    confirmAction('Удалить домашнее задание?', () => {
+      data.homework = data.homework.filter(
+        item => item.id !== homeworkId
+      );
+
+      saveData();
+      renderApplication();
+      showToast('Задание удалено.');
+    });
+  }
+
+  function renderHomework() {
+    const container = $('#all-homework-list');
+    const empty = $('#homework-empty');
+
+    if (!container) return;
+
+    let items = [...data.homework];
+
+    if (state.homeworkFilter === 'active') {
+      items = items.filter(item => !item.completed);
+    }
+
+    if (state.homeworkFilter === 'completed') {
+      items = items.filter(item => item.completed);
+    }
+
+    if (state.homeworkFilter === 'overdue') {
+      items = items.filter(item =>
+        !item.completed && item.date < todayISO()
+      );
+    }
+
+    items.sort((a, b) =>
+      a.date.localeCompare(b.date)
+    );
+
+    if (empty) {
+      empty.style.display = items.length ? 'none' : '';
+    }
+
+    container.innerHTML = items.map(item => {
+      const subject = getSubject(item.subjectId);
+      const overdue = !item.completed && item.date < todayISO();
+
+      return `
+        <article class="homework-item
+          ${item.completed ? 'completed' : ''}
+          ${overdue ? 'overdue' : ''}">
+
+          <input type="checkbox"
+            data-action="toggle-homework"
+            data-id="${escapeHTML(item.id)}"
+            ${item.completed ? 'checked' : ''}>
+
+          <div class="homework-item-content">
+            <h3>${escapeHTML(item.title)}</h3>
+            <span>${escapeHTML(subject?.name || 'Без предмета')}</span>
+            <small>
+              ${overdue ? 'Просрочено · ' : ''}
+              ${formatDate(item.date)}
+            </small>
+
+            ${item.description
+              ? `<p>${escapeHTML(item.description)}</p>`
+              : ''}
+          </div>
+
+          <div class="homework-item-actions">
+            <button type="button"
+              data-action="edit-homework"
+              data-id="${escapeHTML(item.id)}">
+              Изменить
+            </button>
+
+            <button type="button"
+              data-action="delete-homework"
+              data-id="${escapeHTML(item.id)}">
+              Удалить
+            </button>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderSubjectHomework(subjectId) {
+    const container = $('#subject-homework');
+    if (!container) return;
+
+    const items = data.homework
+      .filter(item => item.subjectId === subjectId)
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    container.innerHTML = items.length
+      ? items.map(item => `
+          <div class="homework-item">
+            <span>${escapeHTML(item.title)}</span>
+            <small>${formatDate(item.date)}</small>
+            <input type="checkbox"
+              data-action="toggle-homework"
+              data-id="${escapeHTML(item.id)}"
+              ${item.completed ? 'checked' : ''}>
+          </div>
+        `).join('')
+      : '<p class="empty-state">Нет заданий по этому предмету.</p>';
+  }
+
+  /* ----------------------------------------------------------
+     12. SCHEDULE
+     ---------------------------------------------------------- */
+
+  function getScheduleForDate(date) {
+    const override = data.scheduleOverrides.find(
+      item => item.date === date
+    );
+
+    if (override) {
+      return [...override.lessons].sort((a, b) =>
+        String(a.time || '').localeCompare(String(b.time || ''))
+      );
+    }
+
+    const weekday = new Date(`${date}T12:00:00`).getDay();
+
+    return data.schedule
+      .filter(item => Number(item.day) === weekday)
+      .sort((a, b) =>
+        String(a.time || '').localeCompare(String(b.time || ''))
+      );
+  }
+
+  function renderSchedule() {
+    const calendar = $('#week-calendar');
+    const list = $('#schedule-list');
+
+    const start = state.weekStart;
+
+    if (calendar) {
+      calendar.innerHTML = Array.from({ length: 7 }, (_, index) => {
+        const date = addDays(start, index);
+        const iso = dateISO(date);
+        const weekday = DAYS[index];
+
+        const lessons = getScheduleForDate(iso);
+
+        return `
+          <button type="button"
+            class="schedule-day
+              ${iso === state.selectedDate ? 'active' : ''}
+              ${iso === todayISO() ? 'today' : ''}"
+            data-action="select-day"
+            data-date="${iso}">
+
+            <span>${weekday.slice(0, 2)}</span>
+            <strong>${date.getDate()}</strong>
+            <small>${lessons.length} ур.</small>
+          </button>
+        `;
+      }).join('');
+    }
+
+    if (list) {
+      const lessons = getScheduleForDate(state.selectedDate);
+
+      list.innerHTML = lessons.length
+        ? lessons.map((lesson, index) => `
+            <article class="schedule-lesson">
+              <div class="schedule-lesson-number">
+                ${index + 1}
+              </div>
+
+              <div class="schedule-lesson-info">
+                <strong>${escapeHTML(lesson.subject || 'Урок')}</strong>
+                <span>
+                  ${escapeHTML(lesson.teacher || 'Преподаватель не указан')}
+                </span>
+                <small>
+                  ${escapeHTML(lesson.room || 'Кабинет не указан')}
+                </small>
+              </div>
+
+              <time>${escapeHTML(lesson.time || '')}</time>
+            </article>
+          `).join('')
+        : '<p class="empty-state">На этот день занятий нет.</p>';
+    }
+
+    const empty = $('#schedule-empty');
+
+    if (empty) {
+      empty.style.display =
+        getScheduleForDate(state.selectedDate).length
+          ? 'none'
+          : '';
+    }
+  }
+
+  function openScheduleModal(lesson = null, date = null) {
+    const currentDate = date || state.selectedDate;
+
+    openModal(
+      lesson ? 'Редактировать урок' : 'Добавить урок',
+      `
+        <form id="schedule-form" class="modal-form">
+          <label>
+            День недели
+            <select name="day">
+              ${DAYS.slice(0, 7).map((day, index) => `
+                <option value="${index}"
+                  ${Number(lesson?.day) === index ? 'selected' : ''}>
+                  ${day}
+                </option>
+              `).join('')}
+            </select>
+          </label>
+
+          <label>
+            Предмет
+            <input name="subject"
+              value="${escapeHTML(lesson?.subject || '')}"
+              required>
+          </label>
+
+          <label>
+            Время
+            <input name="time" type="time"
+              value="${escapeHTML(lesson?.time || '09:00')}">
+          </label>
+
+          <label>
+            Преподаватель
+            <input name="teacher"
+              value="${escapeHTML(lesson?.teacher || '')}">
+          </label>
+
+          <label>
+            Кабинет
+            <input name="room"
+              value="${escapeHTML(lesson?.room || '')}">
+          </label>
+
+          <div class="modal-actions">
+            <button type="button"
+              class="secondary-button"
+              id="schedule-cancel">Отмена</button>
+            <button type="submit" class="primary-button">
+              Сохранить
+            </button>
+          </div>
+        </form>
+      `
+    );
+
+    $('#schedule-cancel').onclick = closeModal;
+
+    $('#schedule-form').onsubmit = event => {
+      event.preventDefault();
+
+      const form = new FormData(event.currentTarget);
+
+      const item = {
+        id: lesson?.id || uid(),
+        day: Number(form.get('day')),
+        subject: String(form.get('subject')).trim(),
+        time: String(form.get('time') || ''),
+        teacher: String(form.get('teacher') || ''),
+        room: String(form.get('room') || '')
+      };
+
+      if (!item.subject) return;
+
+      if (lesson) {
+        const index = data.schedule.findIndex(
+          entry => entry.id === lesson.id
+        );
+
+        if (index !== -1) {
+          data.schedule[index] = item;
+        } else {
+          data.schedule.push(item);
+        }
+      } else {
+        data.schedule.push(item);
+      }
+
+      closeModal();
+      saveData();
+      renderApplication();
+      showToast('Расписание обновлено.');
+    };
+  }
+
+  function changeWeek(direction) {
+    state.weekStart = addDays(
+      state.weekStart,
+      direction * 7
+    );
+
+    state.selectedDate = dateISO(state.weekStart);
+    renderSchedule();
+  }
+
+  /* ----------------------------------------------------------
+     13. CALENDAR AND EVENTS
+     ---------------------------------------------------------- */
+
+  function renderCalendar() {
+    const grid = $('#calendar-grid');
+    const monthLabel = $('#calendar-month-label');
+
+    if (!grid) return;
+
+    const year = state.calendarDate.getFullYear();
+    const month = state.calendarDate.getMonth();
+
+    if (monthLabel) {
+      monthLabel.textContent = state.calendarDate.toLocaleDateString(
+        'ru-RU',
+        {
+          month: 'long',
+          year: 'numeric'
+        }
+      );
+    }
+
+    const firstDay = new Date(year, month, 1);
+    const offset = (firstDay.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells = [];
+
+    for (let i = 0; i < offset; i++) {
+      cells.push('<div class="calendar-day empty"></div>');
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = dateISO(new Date(year, month, day));
+
+      const events = data.events.filter(
+        event => event.date === date
+      );
+
+      cells.push(`
+        <button type="button"
+          class="calendar-day
+            ${date === todayISO() ? 'today' : ''}
+            ${date === state.calendarSelectedDate ? 'selected' : ''}
+            ${events.length ? 'has-events' : ''}"
+          data-action="calendar-select"
+          data-date="${date}">
+
+          <span>${day}</span>
+          ${events.length
+            ? '<i class="calendar-event-dot"></i>'
+            : ''}
+        </button>
+      `);
+    }
+
+    grid.innerHTML = cells.join('');
+
+    renderCalendarEvents();
+  }
+
+  function renderCalendarEvents() {
+    const container = $('#calendar-events');
+    if (!container) return;
+
+    const events = data.events.filter(
+      event => event.date === state.calendarSelectedDate
+    );
+
+    container.innerHTML = events.length
+      ? events.map(event => `
+          <div class="calendar-event">
+            <div>
+              <strong>${escapeHTML(event.title)}</strong>
+              <p>${escapeHTML(event.description || '')}</p>
+              <small>${escapeHTML(event.time || '')}</small>
+            </div>
+
+            <div>
+              <button type="button"
+                data-action="edit-event"
+                data-id="${escapeHTML(event.id)}">
+                Изменить
+              </button>
+              <button type="button"
+                data-action="delete-event"
+                data-id="${escapeHTML(event.id)}">
+                Удалить
+              </button>
+            </div>
+          </div>
+        `).join('')
+      : '<p class="empty-state">На выбранную дату событий нет.</p>';
+  }
+
+  function openEventModal(eventId = null) {
+    const existing = eventId
+      ? data.events.find(event => event.id === eventId)
+      : null;
+
+    openModal(
+      existing ? 'Редактировать событие' : 'Новое событие',
+      `
+        <form id="event-form" class="modal-form">
+          <label>
+            Название
+            <input name="title"
+              value="${escapeHTML(existing?.title || '')}"
+              required>
+          </label>
+
+          <label>
+            Дата
+            <input name="date" type="date"
+              value="${escapeHTML(existing?.date || state.calendarSelectedDate)}"
+              required>
+          </label>
+
+          <label>
+            Время
+            <input name="time" type="time"
+              value="${escapeHTML(existing?.time || '')}">
+          </label>
+
+          <label>
+            Описание
+            <textarea name="description">${escapeHTML(existing?.description || '')}</textarea>
+          </label>
+
+          <div class="modal-actions">
+            <button type="button"
+              class="secondary-button"
+              id="event-cancel">Отмена</button>
+            <button type="submit" class="primary-button">
+              Сохранить
+            </button>
+          </div>
+        </form>
+      `
+    );
+
+    $('#event-cancel').onclick = closeModal;
+
+    $('#event-form').onsubmit = event => {
+      event.preventDefault();
+
+      const form = new FormData(event.currentTarget);
+
+      const item = {
+        id: existing?.id || uid(),
+        title: String(form.get('title')).trim(),
+        date: String(form.get('date')),
+        time: String(form.get('time') || ''),
+        description: String(form.get('description') || '')
+      };
+
+      if (!item.title || !item.date) return;
+
+      if (existing) {
+        const index = data.events.findIndex(
+          entry => entry.id === existing.id
+        );
+
+        if (index !== -1) data.events[index] = item;
+      } else {
+        data.events.push(item);
+      }
+
+      state.calendarSelectedDate = item.date;
+      state.calendarDate = new Date(`${item.date}T12:00:00`);
+
+      closeModal();
+      saveData();
+      renderApplication();
+
+      showToast('Событие сохранено.');
+    };
+  }
+
+  function deleteEvent(eventId) {
+    confirmAction('Удалить событие?', () => {
+      data.events = data.events.filter(
+        event => event.id !== eventId
+      );
+
+      saveData();
+      renderApplication();
+      showToast('Событие удалено.');
+    });
+  }
+
+  /* ----------------------------------------------------------
+     14. GOALS
+     ---------------------------------------------------------- */
+
+  function openGoalModal(goalId = null) {
+    const existing = goalId
+      ? data.goals.find(goal => goal.id === goalId)
+      : null;
+
+    openModal(
+      existing ? 'Изменить цель' : 'Новая цель',
+      `
+        <form id="goal-form" class="modal-form">
+          <label>
+            Название
+            <input name="title"
+              value="${escapeHTML(existing?.title || '')}"
+              required>
+          </label>
+
+          <label>
+            Описание
+            <textarea name="description">${escapeHTML(existing?.description || '')}</textarea>
+          </label>
+
+          <label>
+            Срок
+            <input name="deadline" type="date"
+              value="${escapeHTML(existing?.deadline || todayISO())}">
+          </label>
+
+          <label>
+            Прогресс
+            <input name="progress" type="number"
+              min="0" max="100"
+              value="${Number(existing?.progress || 0)}">
+          </label>
+
+          <div class="modal-actions">
+            <button type="button"
+              class="secondary-button"
+              id="goal-cancel">Отмена</button>
+            <button type="submit" class="primary-button">
+              Сохранить
+            </button>
+          </div>
+        </form>
+      `
+    );
+
+    $('#goal-cancel').onclick = closeModal;
+
+    $('#goal-form').onsubmit = event => {
+      event.preventDefault();
+
+      const form = new FormData(event.currentTarget);
+
+      const item = {
+        id: existing?.id || uid(),
+        title: String(form.get('title')).trim(),
+        description: String(form.get('description') || ''),
+        deadline: String(form.get('deadline') || ''),
+        progress: clamp(Number(form.get('progress') || 0), 0, 100),
+        completed: Number(form.get('progress')) >= 100
+      };
+
+      if (!item.title) return;
+
+      if (existing) {
+        const index = data.goals.findIndex(
+          goal => goal.id === existing.id
+        );
+
+        if (index !== -1) data.goals[index] = item;
+      } else {
+        data.goals.push(item);
+      }
+
+      closeModal();
+      saveData();
+      renderApplication();
+
+      showToast('Цель сохранена.');
+    };
+  }
+
+  function renderGoals() {
+    const container = $('#goals-list');
+    const empty = $('#goals-empty');
+
+    if (!container) return;
+
+    if (empty) {
+      empty.style.display = data.goals.length ? 'none' : '';
+    }
+
+    container.innerHTML = data.goals.map(goal => `
+      <article class="goal-card">
+        <div class="goal-card-header">
+          <h3>${escapeHTML(goal.title)}</h3>
+          <strong>${goal.progress}%</strong>
+        </div>
+
+        <p>${escapeHTML(goal.description || '')}</p>
+
+        <div class="goal-progress-track">
+          <div class="goal-progress-fill"
+            style="width:${goal.progress}%"></div>
+        </div>
+
+        <small>
+          ${goal.deadline
+            ? `Срок: ${formatDate(goal.deadline)}`
+            : 'Без срока'}
+        </small>
+
+        <div class="goal-actions">
+          <button type="button"
+            data-action="edit-goal"
+            data-id="${escapeHTML(goal.id)}">
+            Изменить
+          </button>
+
+          <button type="button"
+            data-action="delete-goal"
+            data-id="${escapeHTML(goal.id)}">
+            Удалить
+          </button>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  function deleteGoal(goalId) {
+    confirmAction('Удалить эту цель?', () => {
+      data.goals = data.goals.filter(
+        goal => goal.id !== goalId
+      );
+
+      saveData();
+      renderApplication();
+      showToast('Цель удалена.');
+    });
+  }
+
+  /* ----------------------------------------------------------
+     15. ACHIEVEMENTS
+     ---------------------------------------------------------- */
+
+  const ACHIEVEMENTS = [
+    {
+      id: 'first-grade',
+      title: 'Первый шаг',
+      description: 'Добавлена первая оценка.',
+      icon: '★',
+      check: () => data.grades.length >= 1,
+      progress: () => ({
+        current: Math.min(data.grades.length, 1),
+        target: 1
+      })
+    },
+    {
+      id: 'seven-days',
+      title: 'Неделя активности',
+      description: 'Учебная активность в течение 7 дней подряд.',
+      icon: '⚡',
+      check: () => getActivityStreak() >= 7,
+      progress: () => ({
+        current: Math.min(getActivityStreak(), 7),
+        target: 7
+      })
+    },
+    {
+      id: 'average-45',
+      title: 'Отличный результат',
+      description: 'Средний балл достиг 4,5.',
+      icon: '◆',
+      check: () => getOverallAverage() >= 4.5,
+      progress: () => ({
+        current: Math.min(getOverallAverage(), 4.5),
+        target: 4.5
+      })
+    },
+    {
+      id: 'ten-homework',
+      title: 'Десять выполненных',
+      description: 'Выполнено 10 домашних заданий.',
+      icon: '✓',
+      check: () => data.homework.filter(item => item.completed).length >= 10,
+      progress: () => ({
+        current: Math.min(
+          data.homework.filter(item => item.completed).length,
+          10
+        ),
+        target: 10
+      })
+    },
+    {
+      id: 'five-perfect',
+      title: 'Серия пятёрок',
+      description: 'Последние пять оценок — пятёрки.',
+      icon: '🏆',
+      check: () => {
+        const latest = [...data.grades]
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, 5);
+
+        return latest.length === 5 &&
+          latest.every(grade => Number(grade.value) === 5);
+      },
+      progress: () => {
+        const latest = [...data.grades]
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, 5);
+
+        return {
+          current: latest.filter(
+            grade => Number(grade.value) === 5
+          ).length,
+          target: 5
+        };
+      }
+    }
+  ];
+
+  function getActivityDates() {
+    const dates = new Set();
+
+    data.grades.forEach(grade => {
+      if (grade.date) dates.add(grade.date);
+    });
+
+    data.homework.forEach(item => {
+      if (item.completedAt) dates.add(item.completedAt);
+    });
+
+    return [...dates].sort().reverse();
+  }
+
+  function getActivityStreak() {
+    const dates = new Set(getActivityDates());
+
+    let cursor = new Date(`${todayISO()}T12:00:00`);
+
+    if (!dates.has(dateISO(cursor))) {
+      cursor = addDays(cursor, -1);
+    }
+
+    let streak = 0;
+
+    while (dates.has(dateISO(cursor))) {
+      streak++;
+      cursor = addDays(cursor, -1);
+    }
+
+    return streak;
+  }
+
+  function getUnlockedAchievements() {
+    return ACHIEVEMENTS.filter(item => item.check());
+  }
+
+  function renderAchievements() {
+    const container = $('#achievements-list') ||
+      $('#achievements-grid');
+
+    if (!container) return;
+
+    const unlocked = getUnlockedAchievements();
+
+    container.innerHTML = ACHIEVEMENTS.map(item => {
+      const done = item.check();
+      const progress = item.progress();
+      const percentage = progress.target
+        ? clamp(progress.current / progress.target * 100, 0, 100)
+        : 0;
+
+      return `
+        <article class="achievement-card
+          ${done ? 'unlocked' : 'locked'}"
+          data-achievement="${item.id}">
+
+          <div class="achievement-icon">
+            ${item.icon}
+          </div>
+
+          <h3>${escapeHTML(item.title)}</h3>
+          <p>${escapeHTML(item.description)}</p>
+
+          <div class="achievement-progress">
+            <div class="achievement-progress-track">
+              <div style="width:${percentage}%"></div>
+            </div>
+            <small>
+              ${done ? 'Получено' : `${progress.current} / ${progress.target}`}
+            </small>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    const count = $('#achievements-count');
+
+    if (count) {
+      count.textContent = `${unlocked.length} / ${ACHIEVEMENTS.length}`;
+    }
+  }
+
+  /* ----------------------------------------------------------
+     16. STATISTICS
+     ---------------------------------------------------------- */
+
+  function renderStatistics() {
+    const avg = getOverallAverage();
+
+    const best = [...data.subjects]
+      .map(subject => ({
+        subject,
+        average: getSubjectAverage(subject.id)
+      }))
+      .filter(item => item.average > 0)
+      .sort((a, b) => b.average - a.average);
+
+    const setText = (selector, value) => {
+      const element = $(selector);
+      if (element) element.textContent = value;
+    };
+
+    setText('#stats-average', formatAverage(avg));
+    setText('#stats-grades-count', String(data.grades.length));
+
+    setText(
+      '#stats-best-subject',
+      best[0]?.subject.name || '—'
+    );
+
+    setText(
+      '#stats-weak-subject',
+      best.length
+        ? best[best.length - 1].subject.name
+        : '—'
+    );
+
+    const list = $('#statistics-subjects');
+
+    if (list) {
+      list.innerHTML = best.map(item => `
+        <div class="statistics-subject">
+          <span>${escapeHTML(item.subject.name)}</span>
+
+          <div class="statistics-subject-bar">
+            <div style="
+              width:${item.average / 5 * 100}%;
+              background:${gradeColor(item.average)}">
+            </div>
+          </div>
+
+          <strong>${formatAverage(item.average)}</strong>
+        </div>
+      `).join('');
+    }
+
+    const recommendations = $('#statistics-recommendations');
+
+    if (recommendations) {
+      const weak = best.length
+        ? best[best.length - 1]
+        : null;
+
+      const messages = [];
+
+      if (!data.grades.length) {
+        messages.push('Добавьте первые оценки, чтобы начать отслеживать успеваемость.');
+      } else {
+        if (avg >= 4.5) {
+          messages.push('Отличный средний балл. Старайтесь поддерживать результат.');
+        } else if (avg >= 3.5) {
+          messages.push('Хорошая база. Регулярная работа поможет улучшить результат.');
+        } else {
+          messages.push('Сосредоточьтесь на регулярном повторении сложных тем.');
+        }
+
+        if (weak) {
+          messages.push(
+            `Больше внимания стоит уделить предмету «${weak.subject.name}».`
+          );
+        }
+
+        const overdue = data.homework.filter(
+          item => !item.completed && item.date < todayISO()
+        ).length;
+
+        if (overdue) {
+          messages.push(`У вас ${overdue} просроченных заданий.`);
+        }
+      }
+
+      recommendations.innerHTML = messages
+        .map(message => `<p>${escapeHTML(message)}</p>`)
+        .join('');
+    }
+
+    renderOverallChart();
+  }
+
+  function renderOverallChart() {
+    const container = $('#overall-chart');
+    if (!container) return;
+
+    const lastGrades = [...data.grades]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-12);
+
+    if (!lastGrades.length) {
+      container.innerHTML =
+        '<p class="empty-state">Здесь появится история оценок.</p>';
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="simple-grade-chart">
+        ${lastGrades.map(grade => `
+          <div class="chart-column">
+            <div class="chart-bar"
+              style="
+                height:${grade.value * 18}%;
+                background:${gradeColor(grade.value)}">
+              <span>${grade.value}</span>
+            </div>
+            <small>${formatDate(grade.date, {
+              day: 'numeric',
+              month: 'short'
+            })}</small>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  /* ----------------------------------------------------------
+     17. PROFILE
+     ---------------------------------------------------------- */
+
+  function renderProfile() {
+    const profile = data.profile;
+
+    const fields = {
+      '#profile-name': `${profile.firstName} ${profile.lastName}`.trim(),
+      '#profile-class': profile.className || '—',
+      '#profile-school-year': profile.schoolYear || '—',
+      '#profile-specialization': profile.specialization || '—',
+      '#profile-average': formatAverage(getOverallAverage()),
+      '#profile-grades-count': String(data.grades.length),
+      '#profile-homework-count': String(
+        data.homework.filter(item => item.completed).length
+      ),
+      '#profile-achievements-count': String(
+        getUnlockedAchievements().length
+      )
+    };
+
+    Object.entries(fields).forEach(([selector, value]) => {
+      const element = $(selector);
+      if (element) element.textContent = value;
+    });
+
+    const firstName = $('#profile-first-name');
+    const lastName = $('#profile-last-name');
+
+    if (firstName) firstName.value = profile.firstName || '';
+    if (lastName) lastName.value = profile.lastName || '';
+  }
+
+  /* ----------------------------------------------------------
+     18. DASHBOARD
+     ---------------------------------------------------------- */
+
+  function renderDashboard() {
+    const avg = getOverallAverage();
+
+    const setText = (selector, value) => {
+      const element = $(selector);
+      if (element) element.textContent = value;
+    };
+
+    setText('#dashboard-average', formatAverage(avg));
+    setText('#dashboard-grades-count', String(data.grades.length));
+
+    setText(
+      '#dashboard-homework-count',
+      String(data.homework.filter(item => !item.completed).length)
+    );
+
+    setText(
+      '#dashboard-goals-count',
+      String(data.goals.filter(goal => !goal.completed).length)
+    );
+
+    setText(
+      '#dashboard-achievements-count',
+      String(getUnlockedAchievements().length)
+    );
+
+    renderAverageDisplays();
+    renderSchedule();
+    renderDashboardHomework();
     renderDashboardWidgets();
   }
-  function renderDashboardWidgets(){let host=$('#home-widgets')||$('.home-widgets')||$('#page-home [data-widgets]');if(!host){const home=$('#page-home');if(home){host=document.createElement('div');host.id='home-widgets';host.className='home-widgets';const anchor=$('#week-calendar',home)||$('#schedule-list',home)||home.firstElementChild;if(anchor)anchor.insertAdjacentElement('beforebegin',host);else home.append(host);}}if(!host)return;const w=data.settings.homeWidgets;const av=average(data.grades);const blocks=[];if(w.average)blocks.push(`<article class="widget-card widget-average"><div class="widget-heading">Средний балл <span>↗</span></div>${renderAverage(av)}</article>`);if(w.grades)blocks.push(`<article class="widget-card"><div class="widget-heading">Оценки <span>▤</span></div><strong class="widget-big">${data.grades.length}</strong><small>Всего получено</small></article>`);if(w.homework)blocks.push(`<article class="widget-card"><div class="widget-heading">Домашние задания <span>✓</span></div><strong class="widget-big">${data.homework.filter(x=>!x.completed).length}</strong><small>Осталось выполнить</small></article>`);if(w.goals)blocks.push(`<article class="widget-card"><div class="widget-heading">Цели <span>◎</span></div><strong class="widget-big">${data.goals.filter(x=>!x.completed).length}</strong><small>Активных целей</small></article>`);if(w.achievements)blocks.push(`<article class="widget-card"><div class="widget-heading">Достижения <span>✦</span></div><strong class="widget-big">${ACHIEVEMENTS.filter(a=>data.achievements[a.id]).length}/${ACHIEVEMENTS.length}</strong><small>Открыто</small></article>`);if(w.schedule)blocks.push(`<article class="widget-card"><div class="widget-heading">Учебная серия <span>🔥</span></div><strong class="widget-big">${studyStreak()} <small>дн.</small></strong><small>Подряд с активностью</small></article>`);host.innerHTML=blocks.join('');}
-  function renderGrades(){renderGradeSummary();const host=$('#subjects-list')||$('#grades-subject-list')||$('.grades-subject-list');if(!host)return;const names=[...new Set([...SUBJECTS,...data.grades.map(g=>g.subject)])];host.innerHTML=names.map(s=>{const gs=allGrades(s),av=average(gs);return `<button class="subject-card" data-action="open-subject" data-subject="${esc(s)}"><span class="subject-mark">${esc(s.slice(0,1))}</span><span class="subject-main"><strong>${esc(s)}</strong><small>${gs.length?`${gs.length} оценок`:'Нет оценок'}</small><span class="mini-track"><i style="width:${av===null?0:av/5*100}%;background:${gradeColor(av)}"></i></span></span><strong class="subject-average">${av===null?'—':av.toFixed(2)}</strong><span class="chevron">›</span></button>`;}).join('');}
-  function renderSubject(){if(!activeSubject)return;const name=$('#subject-title');if(name)name.textContent=activeSubject;const gs=allGrades(activeSubject).sort((a,b)=>(b.date||'').localeCompare(a.date||''));const av=average(gs);const targets={'#subject-grade':av===null?'—':av.toFixed(2),'#subject-average':av===null?'Нет оценок':gradeLabel(av),'#subject-progress':`${av===null?0:Math.round(av/5*100)}%`,'#subject-average-description':av===null?'Добавь первую оценку, чтобы увидеть статистику.':`Средний балл ${av.toFixed(2)} из 5`,'#subject-goal-value':data.subjectGoals[activeSubject]||'—'};Object.entries(targets).forEach(([s,v])=>{const el=$(s);if(el)el.textContent=v;});const history=$('#grade-history');if(history)history.innerHTML=gs.length?gs.map(g=>`<div class="grade-row"><span class="grade-pill grade-${g.value}">${g.value}</span><span class="grade-row-main"><strong>${esc(g.type)}</strong><small>${fmtDate(g.date)}</small></span><button class="icon-btn" data-action="edit-grade" data-id="${g.id}">✎</button></div>`).join(''):'<div class="empty-state">Оценок пока нет.</div>';const homework=$('#subject-homework');if(homework)homework.innerHTML=homeworkHTML(data.homework.filter(x=>x.subject===activeSubject));const chart=$('#subject-chart');if(chart)chart.innerHTML=miniChart(gs);}
-  function miniChart(grades){if(!grades.length)return '<div class="empty-state">График появится после добавления оценок.</div>';const list=grades.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(-12);return `<div class="chart-bars">${list.map(g=>`<div class="chart-bar-wrap" title="${esc(g.date)}: ${g.value}"><i style="height:${g.value/5*100}%"></i><small>${g.value}</small></div>`).join('')}</div>`;}
-  function homeworkHTML(items){return items.length?items.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(x=>`<article class="homework-card ${x.completed?'is-complete':''}"><button class="check-button" data-action="toggle-homework" data-id="${x.id}">${x.completed?'✓':''}</button><div class="homework-main"><strong>${esc(x.title)}</strong><small>${esc(x.subject||'Без предмета')} · ${fmtDate(x.date)}</small>${x.description?`<p>${esc(x.description)}</p>`:''}</div><button class="icon-btn" data-action="edit-homework" data-id="${x.id}">✎</button></article>`).join(''):'<div class="empty-state">Заданий пока нет.</div>';}
-  function renderHomework(){const host=$('#all-homework-list');if(!host)return;let list=data.homework;const filter=$('#homework-filter')?.value||'all';if(filter==='active')list=list.filter(x=>!x.completed);if(filter==='completed')list=list.filter(x=>x.completed);if(filter==='overdue')list=list.filter(x=>!x.completed&&x.date<todayISO());host.innerHTML=homeworkHTML(list);const empty=$('#homework-empty');if(empty)empty.hidden=!!list.length;}
-  function renderCalendar(){const label=$('#calendar-month-label');if(label)label.textContent=`${MONTHS[calendarDate.getMonth()]} ${calendarDate.getFullYear()}`;const grid=$('#calendar-grid');if(!grid)return;const first=new Date(calendarDate.getFullYear(),calendarDate.getMonth(),1),start=(first.getDay()+6)%7,days=new Date(calendarDate.getFullYear(),calendarDate.getMonth()+1,0).getDate();let html=SHORT_DAYS.map(x=>`<div class="calendar-weekday">${x}</div>`).join('');for(let i=0;i<start;i++)html+='<div class="calendar-blank"></div>';for(let day=1;day<=days;day++){const d=new Date(calendarDate.getFullYear(),calendarDate.getMonth(),day).toISOString().slice(0,10),has=data.events.some(x=>x.date===d);html+=`<button class="calendar-day ${d===todayISO()?'today':''} ${d===selectedCalendarDate?'selected':''} ${has?'has-event':''}" data-action="select-calendar-date" data-date="${d}">${day}${has?'<i></i>':''}</button>`;}grid.innerHTML=html;const events=$('#calendar-events');if(events){const list=data.events.filter(x=>x.date===selectedCalendarDate);events.innerHTML=list.length?list.map(x=>`<div class="event-row"><span class="event-dot"></span><div><strong>${esc(x.title)}</strong><small>${fmtDate(x.date)} ${esc(x.description||'')}</small></div><button class="icon-btn" data-action="edit-event" data-id="${x.id}">✎</button></div>`).join(''):'<div class="empty-state">На выбранную дату событий нет.</div>';}}
-  function renderGoals(){const host=$('#goals-list');if(!host)return;host.innerHTML=data.goals.length?data.goals.map(x=>`<article class="goal-card ${x.completed?'is-complete':''}"><button class="check-button" data-action="toggle-goal" data-id="${x.id}">${x.completed?'✓':''}</button><div class="goal-main"><strong>${esc(x.title)}</strong><small>${x.date?`Срок: ${fmtDate(x.date)}`:'Без срока'}</small>${x.description?`<p>${esc(x.description)}</p>`:''}</div><button class="icon-btn" data-action="edit-goal" data-id="${x.id}">✎</button></article>`).join(''):'<div class="empty-state">Пока нет целей. Добавь первую!</div>';const empty=$('#goals-empty');if(empty)empty.hidden=!!data.goals.length;}
-  function renderAchievements(){const host=$('#achievements-list')||$('#page-achievements .achievements-grid')||$('.achievements-grid');const unlocked=ACHIEVEMENTS.filter(a=>data.achievements[a.id]).length;if(host)host.innerHTML=ACHIEVEMENTS.map(a=>`<article class="achievement-card ${data.achievements[a.id]?'unlocked':'locked'}"><div class="achievement-icon">${a.icon}</div><div><strong>${a.title}</strong><p>${a.desc}</p></div><span class="achievement-status">${data.achievements[a.id]?'Получено':'Не получено'}</span></article>`).join('');ACHIEVEMENTS.forEach(a=>{const card=$(`#${a.id}`);if(card){card.classList.toggle('unlocked',!!data.achievements[a.id]);card.classList.toggle('locked',!data.achievements[a.id]);const status=$('[data-achievement-status]',card)||$('.achievement-status',card);if(status)status.textContent=data.achievements[a.id]?'Получено':'Не получено';}});const count=$('#achievements-count');if(count)count.textContent=`${unlocked}/${ACHIEVEMENTS.length}`;const progress=$('#achievements-progress');if(progress)progress.style.width=`${unlocked/ACHIEVEMENTS.length*100}%`;const legacyCount=$('#achievements-unlocked');if(legacyCount)legacyCount.textContent=unlocked;}
-  function renderStatistics(){const av=average(data.grades),subjects=[...new Set(data.grades.map(x=>x.subject))].map(s=>({name:s,avg:average(allGrades(s))})).sort((a,b)=>b.avg-a.avg);const set=(id,v)=>{const e=$(id);if(e)e.textContent=v;};set('#stats-average',av===null?'—':av.toFixed(2));set('#stats-grades-count',data.grades.length);set('#stats-best-subject',subjects[0]?.name||'—');set('#stats-weak-subject',subjects.at(-1)?.name||'—');const list=$('#statistics-subjects');if(list)list.innerHTML=subjects.length?subjects.map(x=>`<div class="stat-subject"><span>${esc(x.name)}</span><div class="mini-track"><i style="width:${x.avg/5*100}%;background:${gradeColor(x.avg)}"></i></div><strong>${x.avg.toFixed(2)}</strong></div>`).join(''):'<div class="empty-state">Добавь оценки для статистики.</div>';const chart=$('#overall-chart');if(chart)chart.innerHTML=miniChart(data.grades);const rec=$('#statistics-recommendations');if(rec){const low=subjects.filter(x=>x.avg<4);rec.innerHTML=subjects.length?(low.length?`<p>Обрати внимание на предметы: <strong>${low.map(x=>esc(x.name)).join(', ')}</strong>. Регулярная практика поможет улучшить результат.</p>`:'<p>Отличная работа! Средний балл по всем предметам не ниже 4.</p>'):'<p>Рекомендации появятся после добавления оценок.</p>';}}
-  function renderProfile(){const p=data.profile;const full=[p.firstName,p.lastName].filter(Boolean).join(' ')||'Ученик';const set=(id,v)=>{const e=$(id);if(e)e.textContent=v;};set('#profile-name',full);set('#profile-class',p.className||'Класс не указан');set('#profile-year',p.schoolYear||'');set('#profile-specialization',p.specialization||'');set('#profile-initials',`${p.firstName?.[0]||'S'}${p.lastName?.[0]||'O'}`.toUpperCase());set('#weekly-grades-count',data.grades.filter(x=>x.date>=weekStart()).length);set('#weekly-homework-count',data.homework.filter(x=>x.completed&&x.date>=weekStart()).length);set('#weekly-average',average(data.grades.filter(x=>x.date>=weekStart()))?.toFixed(2)||'—');const host=$('#profile-subject-performance');if(host){const ss=[...new Set(data.grades.map(x=>x.subject))];host.innerHTML=ss.map(s=>`<div class="stat-subject"><span>${esc(s)}</span><div class="mini-track"><i style="width:${(avgSubject(s)||0)/5*100}%"></i></div><strong>${avgSubject(s).toFixed(2)}</strong></div>`).join('')||'<div class="empty-state">Пока нет оценок.</div>';}}
-  function weekStart(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10);}
-  function renderSettings(){const theme=$('#theme-select');if(theme)theme.value=data.settings.theme;const anim=$('#animations-toggle');if(anim)anim.checked=!!data.settings.animations;const linear=$('#grade-display-linear'),gauge=$('#grade-display-gauge');if(linear)linear.checked=data.settings.gradeDisplay==='linear';if(gauge)gauge.checked=data.settings.gradeDisplay==='gauge';$$('[data-widget]').forEach(x=>x.checked=data.settings.homeWidgets[x.dataset.widget]!==false);const push=$('#weekly-push-toggle');if(push)push.checked=!!data.settings.weeklyPush;const day=$('#weekly-push-day');if(day)day.value=data.settings.pushDay||'sunday';const time=$('#weekly-push-time');if(time)time.value=data.settings.pushTime||'18:00';}
-  function renderBackup(){const e=$('#backup-last-date');if(e)e.textContent=localStorage.getItem(`${STORAGE_KEY}_backup_at`)||'Ещё не создавалась';}
-  function renderAll(){renderHome();renderGrades();renderSubject();renderHomework();renderCalendar();renderGoals();renderAchievements();renderStatistics();renderProfile();renderSettings();renderBackup();}
-  function renderOnboarding(){const onboarding=$('#onboarding');if(onboarding)onboarding.hidden=!!data.welcomeCompleted;const app=$('#app');if(app)app.hidden=!data.welcomeCompleted;}
-  function finishOnboarding(form){const fd=new FormData(form);data.profile={firstName:String(fd.get('firstName')||'').trim(),lastName:String(fd.get('lastName')||'').trim(),className:String(fd.get('className')||'').trim(),schoolYear:String(fd.get('schoolYear')||'2026/2027'),specialization:String(fd.get('specialization')||'').trim()};data.welcomeCompleted=true;save();renderOnboarding();applySettings();toast('Добро пожаловать в School OS 2.6!');renderAll();}
 
-  document.addEventListener('click',e=>{
-    const action=e.target.closest('[data-action]');if(action){const a=action.dataset.action,id=action.dataset.id;
-      if(a==='close-modal'){closeModal();return;} if(a==='add-grade'){openGradeForm(null,activeSubject||'');return;} if(a==='add-homework'){openHomeworkForm();return;} if(a==='add-event'){openEventForm();return;} if(a==='add-goal'){openGoalForm();return;} if(a==='edit-grade'){openGradeForm(id);return;} if(a==='edit-homework'){openHomeworkForm(id);return;} if(a==='edit-event'){openEventForm(id);return;} if(a==='edit-goal'){openGoalForm(id);return;}
-      if(a==='delete-grade'){data.grades=data.grades.filter(x=>x.id!==id);save();closeModal();afterMutation('Оценка удалена');return;}if(a==='delete-homework'){data.homework=data.homework.filter(x=>x.id!==id);save();closeModal();afterMutation('Задание удалено');return;}if(a==='delete-event'){data.events=data.events.filter(x=>x.id!==id);save();closeModal();afterMutation('Событие удалено');return;}if(a==='delete-goal'){data.goals=data.goals.filter(x=>x.id!==id);save();closeModal();afterMutation('Цель удалена');return;}
-      if(a==='toggle-homework'){const x=data.homework.find(v=>v.id===id);if(x){x.completed=!x.completed;x.completedAt=x.completed?todayISO():null;afterMutation(x.completed?'Задание выполнено':'Отметка снята');}return;}if(a==='toggle-goal'){const x=data.goals.find(v=>v.id===id);if(x){x.completed=!x.completed;afterMutation(x.completed?'Цель достигнута':'Цель снова активна');}return;}
-      if(a==='open-subject'){activeSubject=action.dataset.subject;page('subject');return;}if(a==='select-calendar-date'){selectedCalendarDate=action.dataset.date;renderCalendar();return;}if(a==='select-home-date'){window.__schoolSelectedDate=action.dataset.date;renderHome();return;}
-      if(a==='calendar-prev'){calendarDate.setMonth(calendarDate.getMonth()-1);renderCalendar();return;}if(a==='calendar-next'){calendarDate.setMonth(calendarDate.getMonth()+1);renderCalendar();return;}if(a==='week-prev'){weekOffset--;renderHome();return;}if(a==='week-next'){weekOffset++;renderHome();return;}if(a==='week-today'){weekOffset=0;window.__schoolSelectedDate=todayISO();renderHome();return;}
-      if(a==='open-schedule-editor'){openScheduleEditor();return;}if(a==='add-schedule-row'){const host=$('#schedule-editor-list');host?.insertAdjacentHTML('beforeend',scheduleEditorRow({},$$('.schedule-edit-row',host).length));return;}if(a==='remove-schedule-row'){action.closest('.schedule-edit-row')?.remove();return;}if(a==='save-schedule'){data.schedule=$$('.schedule-edit-row').map(row=>Object.fromEntries($$('[data-k]',row).map(x=>[x.dataset.k,x.value]))).map(x=>({...x,day:Number(x.day)})).filter(x=>x.subject.trim());save();closeModal();afterMutation('Расписание сохранено');return;}
-      if(a==='set-grade-display'){data.settings.gradeDisplay=action.dataset.value;afterMutation('Вид шкалы обновлён');return;}if(a==='navigate'){page(action.dataset.page);return;}if(a==='show-page'){page(action.dataset.target);return;}if(a==='export-backup'){exportBackup();return;}if(a==='import-backup'){$('#backup-file-input')?.click();return;}if(a==='reset-data'){if(confirm('Удалить все данные School OS с этого устройства? Это действие нельзя отменить.')){localStorage.removeItem(STORAGE_KEY);data=defaultData();save();location.reload();}return;}
+  function renderDashboardHomework() {
+    const container = $('#dashboard-homework');
+    if (!container) return;
+
+    const upcoming = data.homework
+      .filter(item => !item.completed)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(0, 4);
+
+    container.innerHTML = upcoming.length
+      ? upcoming.map(item => `
+          <div class="dashboard-homework-item">
+            <span>${escapeHTML(item.title)}</span>
+            <small>${formatDate(item.date)}</small>
+          </div>
+        `).join('')
+      : '<p class="empty-state">Нет активных заданий.</p>';
+  }
+
+  function renderDashboardWidgets() {
+    const widgetMap = {
+      average: '#widget-average',
+      grades: '#widget-grades',
+      homework: '#widget-homework',
+      schedule: '#widget-schedule',
+      goals: '#widget-goals',
+      achievements: '#widget-achievements'
+    };
+
+    Object.entries(widgetMap).forEach(([key, selector]) => {
+      const element = $(selector);
+      if (!element) return;
+
+      element.style.display =
+        data.settings.widgets.includes(key) ? '' : 'none';
+    });
+  }
+
+  /* ----------------------------------------------------------
+     19. SETTINGS
+     ---------------------------------------------------------- */
+
+  function applySettings() {
+    document.documentElement.dataset.theme =
+      data.settings.theme;
+
+    document.documentElement.dataset.animations =
+      String(data.settings.animations);
+
+    document.documentElement.dataset.gradeDisplay =
+      data.settings.gradeDisplay;
+
+    const themeSelect = $('#theme-select');
+
+    if (themeSelect) {
+      themeSelect.value = data.settings.theme;
     }
-    const nav=e.target.closest('[data-page],[data-nav],.nav-link,.bottom-nav-item');if(nav){const id=nav.dataset.page||nav.dataset.nav||nav.dataset.target;if(id){page(id);return;}}
-    if(e.target.id==='modal-overlay')closeModal();
-  });
-  document.addEventListener('submit',e=>{const form=e.target;if(form.id==='profile-form'){e.preventDefault();finishOnboarding(form);return;}if(form.id==='entity-form'){e.preventDefault();const fd=new FormData(form),v=Object.fromEntries(fd.entries());if(form.dataset.form==='grade'){const item={id:editingId||uid(),subject:v.subject,value:Number(v.value),type:v.type,date:v.date};if(editingId)data.grades=data.grades.map(x=>x.id===editingId?item:x);else data.grades.push(item);afterMutation(editingId?'Оценка обновлена':'Оценка добавлена');}if(form.dataset.form==='homework'){const item={id:editingId||uid(),title:v.title,subject:v.subject,description:v.description,date:v.date,completed:data.homework.find(x=>x.id===editingId)?.completed||false};if(editingId)data.homework=data.homework.map(x=>x.id===editingId?item:x);else data.homework.push(item);afterMutation('Домашнее задание сохранено');}if(form.dataset.form==='event'){const item={id:editingId||uid(),title:v.title,date:v.date,description:v.description};if(editingId)data.events=data.events.map(x=>x.id===editingId?item:x);else data.events.push(item);selectedCalendarDate=v.date;afterMutation('Событие сохранено');}if(form.dataset.form==='goal'){const item={id:editingId||uid(),title:v.title,date:v.date,description:v.description,completed:data.goals.find(x=>x.id===editingId)?.completed||false};if(editingId)data.goals=data.goals.map(x=>x.id===editingId?item:x);else data.goals.push(item);afterMutation('Цель сохранена');}closeModal();return;}});
-  document.addEventListener('change',e=>{const t=e.target;if(t.id==='theme-select'){data.settings.theme=t.value;applySettings();save();}if(t.id==='animations-toggle'){data.settings.animations=t.checked;applySettings();save();}if(t.matches('[data-widget]')){data.settings.homeWidgets[t.dataset.widget]=t.checked;save();renderDashboardWidgets();}if(t.id==='weekly-push-toggle'){data.settings.weeklyPush=t.checked;save();}if(t.id==='weekly-push-day'){data.settings.pushDay=t.value;save();}if(t.id==='weekly-push-time'){data.settings.pushTime=t.value;save();}if(t.id==='homework-filter')renderHomework();if(t.matches('input[name="grade-display"]')){data.settings.gradeDisplay=t.value;save();renderAll();}});
-  function afterMutation(message){checkAchievements();save();renderAll();toast(message);}
-  function exportBackup(){const blob=new Blob([JSON.stringify({...data,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`school-os-backup-${todayISO()}.json`;a.click();URL.revokeObjectURL(url);localStorage.setItem(`${STORAGE_KEY}_backup_at`,new Date().toLocaleString('ru-RU'));renderBackup();toast('Резервная копия скачана');}
-  function importBackup(file){const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(reader.result);if(!parsed||typeof parsed!=='object'||!Array.isArray(parsed.grades)||!Array.isArray(parsed.homework))throw new Error('Неверный формат');data=normalize({...defaultData(),...parsed});save();applySettings();renderOnboarding();renderAll();toast('Резервная копия восстановлена');}catch(err){toast('Не удалось импортировать файл','error');}};reader.readAsText(file);}
-  document.addEventListener('change',e=>{if(e.target.id==='backup-file-input'&&e.target.files?.[0])importBackup(e.target.files[0]);});
-  function wireExisting(){const map=[['#add-grade-button','add-grade'],['#add-homework-button','add-homework'],['#add-event-button','add-event'],['#add-goal-button','add-goal'],['#schedule-edit-button','open-schedule-editor'],['#export-backup-button','export-backup'],['#import-backup-button','import-backup'],['#calendar-prev','calendar-prev'],['#calendar-next','calendar-next'],['#week-prev','week-prev'],['#week-next','week-next'],['#week-today','week-today']];map.forEach(([sel,action])=>{const el=$(sel);if(el&&!el.dataset.action)el.dataset.action=action;});const file=$('#backup-file-input');if(!file){const input=document.createElement('input');input.type='file';input.accept='application/json';input.id='backup-file-input';input.hidden=true;document.body.append(input);}const radios=$$('input[name="grade-display"]');radios.forEach(r=>{r.checked=r.value===data.settings.gradeDisplay;});$('#grade-display-linear')?.addEventListener('change',()=>{if($('#grade-display-linear').checked){data.settings.gradeDisplay='linear';save();renderAll();}});$('#grade-display-gauge')?.addEventListener('change',()=>{if($('#grade-display-gauge').checked){data.settings.gradeDisplay='gauge';save();renderAll();}});}
-  function init(){wireExisting();applySettings();renderOnboarding();checkAchievements();renderAll();if(!data.welcomeCompleted){const welcome=$('#onboarding-welcome'),setup=$('#onboarding-setup'),next=$('#welcome-next-button');next?.addEventListener('click',()=>{if(welcome)welcome.hidden=true;if(setup)setup.hidden=false;});}const first=$('#profile-form input[name="firstName"]');if(first&&data.profile.firstName)first.value=data.profile.firstName;}
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+
+    const animationsToggle = $('#animations-toggle');
+
+    if (animationsToggle) {
+      animationsToggle.checked = data.settings.animations;
+    }
+
+    const weeklyToggle = $('#weekly-push-toggle');
+
+    if (weeklyToggle) {
+      weeklyToggle.checked = data.settings.weeklyPush.enabled;
+    }
+
+    const daySelect = $('#weekly-push-day');
+
+    if (daySelect) {
+      daySelect.value = data.settings.weeklyPush.day;
+    }
+
+    const timeInput = $('#weekly-push-time');
+
+    if (timeInput) {
+      timeInput.value = data.settings.weeklyPush.time;
+    }
+
+    setGradeDisplay(data.settings.gradeDisplay);
+  }
+
+  function setTheme(theme) {
+    if (!['dark', 'light', 'system'].includes(theme)) return;
+
+    data.settings.theme = theme;
+
+    if (theme === 'system') {
+      const prefersLight = window.matchMedia?.(
+        '(prefers-color-scheme: light)'
+      ).matches;
+
+      document.documentElement.dataset.theme =
+        prefersLight ? 'light' : 'dark';
+    } else {
+      document.documentElement.dataset.theme = theme;
+    }
+
+    saveData();
+  }
+
+  function setAnimations(enabled) {
+    data.settings.animations = Boolean(enabled);
+
+    document.documentElement.dataset.animations =
+      String(Boolean(enabled));
+
+    saveData();
+  }
+
+  function setWidgetEnabled(widget, enabled) {
+    if (!DEFAULT_WIDGETS.includes(widget)) return;
+
+    if (enabled) {
+      if (!data.settings.widgets.includes(widget)) {
+        data.settings.widgets.push(widget);
+      }
+    } else {
+      data.settings.widgets = data.settings.widgets.filter(
+        item => item !== widget
+      );
+    }
+
+    saveData();
+    renderDashboardWidgets();
+  }
+
+  /* ----------------------------------------------------------
+     20. BACKUP AND RESTORE
+     ---------------------------------------------------------- */
+
+  function exportBackup() {
+    const backup = {
+      application: 'School OS',
+      version: APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      data
+    };
+
+    const blob = new Blob(
+      [JSON.stringify(backup, null, 2)],
+      { type: 'application/json' }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = `school-os-backup-${todayISO()}.json`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    URL.revokeObjectURL(url);
+
+    showToast('Резервная копия подготовлена.');
+  }
+
+  function importBackup(file) {
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+
+        const imported = parsed.data || parsed;
+
+        if (
+          !imported ||
+          typeof imported !== 'object' ||
+          !Array.isArray(imported.grades) ||
+          !Array.isArray(imported.subjects)
+        ) {
+          throw new Error('Неверная структура резервной копии.');
+        }
+
+        confirmAction(
+          'Импорт заменит текущие данные. Продолжить?',
+          () => {
+            data = normalizeData(imported);
+            saveData();
+            renderApplication();
+            applySettings();
+
+            showToast('Данные успешно восстановлены.');
+          }
+        );
+      } catch (error) {
+        console.error(error);
+        showToast(
+          'Не удалось прочитать резервную копию.',
+          'error'
+        );
+      }
+    };
+
+    reader.onerror = () => {
+      showToast('Ошибка чтения файла.', 'error');
+    };
+
+    reader.readAsText(file);
+  }
+
+  /* ----------------------------------------------------------
+     21. NAVIGATION
+     ---------------------------------------------------------- */
+
+  function navigate(page) {
+    state.currentPage = page;
+
+    $$('.page-section').forEach(section => {
+      section.classList.toggle(
+        'active',
+        section.dataset.page === page ||
+        section.id === `page-${page}`
+      );
+    });
+
+    $$('.nav-item').forEach(item => {
+      item.classList.toggle(
+        'active',
+        item.dataset.page === page
+      );
+    });
+
+    const title = $('#page-title');
+
+    if (title) {
+      const titles = {
+        dashboard: 'Главная',
+        subjects: 'Оценки',
+        homework: 'Домашние задания',
+        schedule: 'Расписание',
+        calendar: 'Календарь',
+        statistics: 'Статистика',
+        goals: 'Цели',
+        achievements: 'Достижения',
+        profile: 'Профиль',
+        settings: 'Настройки'
+      };
+
+      title.textContent = titles[page] || 'School OS';
+    }
+
+    if (page === 'statistics') renderStatistics();
+    if (page === 'subjects') renderSubjects();
+    if (page === 'homework') renderHomework();
+    if (page === 'calendar') renderCalendar();
+    if (page === 'goals') renderGoals();
+    if (page === 'achievements') renderAchievements();
+    if (page === 'profile') renderProfile();
+    if (page === 'schedule') renderSchedule();
+
+    window.scrollTo({
+      top: 0,
+      behavior: data.settings.animations ? 'smooth' : 'instant'
+    });
+  }
+
+  /* ----------------------------------------------------------
+     22. GLOBAL EVENT DELEGATION
+     ---------------------------------------------------------- */
+
+  function initEventDelegation() {
+    document.addEventListener('click', event => {
+      const actionElement = event.target.closest('[data-action]');
+
+      if (!actionElement) return;
+
+      const action = actionElement.dataset.action;
+      const id = actionElement.dataset.id;
+
+      switch (action) {
+        case 'open-subject':
+          renderSubjectDetails(id);
+          navigate('subjects');
+          break;
+
+        case 'edit-grade':
+          openGradeModal(null, id);
+          break;
+
+        case 'delete-grade':
+          deleteGrade(id);
+          break;
+
+        case 'edit-homework':
+          openHomeworkModal(id);
+          break;
+
+        case 'delete-homework':
+          deleteHomework(id);
+          break;
+
+        case 'toggle-homework':
+          if (actionElement.type === 'checkbox') {
+            toggleHomework(id);
+          }
+          break;
+
+        case 'select-day':
+          state.selectedDate = actionElement.dataset.date;
+          state.activeLessonDate = state.selectedDate;
+          renderSchedule();
+          break;
+
+        case 'edit-event':
+          openEventModal(id);
+          break;
+
+        case 'delete-event':
+          deleteEvent(id);
+          break;
+
+        case 'calendar-select':
+          state.calendarSelectedDate =
+            actionElement.dataset.date;
+          renderCalendar();
+          break;
+
+        case 'edit-goal':
+          openGoalModal(id);
+          break;
+
+        case 'delete-goal':
+          deleteGoal(id);
+          break;
+
+        case 'add-grade':
+          openGradeModal();
+          break;
+
+        case 'add-homework':
+          openHomeworkModal();
+          break;
+
+        case 'add-event':
+          openEventModal();
+          break;
+
+        case 'add-goal':
+          openGoalModal();
+          break;
+
+        case 'add-schedule':
+          openScheduleModal();
+          break;
+
+        case 'today-schedule':
+          state.selectedDate = todayISO();
+          state.weekStart = getMonday(new Date());
+          renderSchedule();
+          break;
+
+        case 'previous-week':
+          changeWeek(-1);
+          break;
+
+        case 'next-week':
+          changeWeek(1);
+          break;
+
+        case 'previous-month':
+          state.calendarDate.setMonth(
+            state.calendarDate.getMonth() - 1
+          );
+          renderCalendar();
+          break;
+
+        case 'next-month':
+          state.calendarDate.setMonth(
+            state.calendarDate.getMonth() + 1
+          );
+          renderCalendar();
+          break;
+      }
+    });
+  }
+
+  /* ----------------------------------------------------------
+     23. SETTINGS EVENT LISTENERS
+     ---------------------------------------------------------- */
+
+  function initSettingsListeners() {
+    $('#theme-select')?.addEventListener('change', event => {
+      setTheme(event.target.value);
+    });
+
+    $('#animations-toggle')?.addEventListener('change', event => {
+      setAnimations(event.target.checked);
+    });
+
+    $('#grade-display-linear')?.addEventListener('click', () => {
+      setGradeDisplay('linear');
+    });
+
+    $('#grade-display-gauge')?.addEventListener('click', () => {
+      setGradeDisplay('gauge');
+    });
+
+    $('#weekly-push-toggle')?.addEventListener('change', event => {
+      data.settings.weeklyPush.enabled = event.target.checked;
+      saveData();
+    });
+
+    $('#weekly-push-day')?.addEventListener('change', event => {
+      data.settings.weeklyPush.day = event.target.value;
+      saveData();
+    });
+
+    $('#weekly-push-time')?.addEventListener('change', event => {
+      data.settings.weeklyPush.time = event.target.value;
+      saveData();
+    });
+
+    const widgetControls = {
+      average: '#widget-average-toggle',
+      grades: '#widget-grades-toggle',
+      homework: '#widget-homework-toggle',
+      schedule: '#widget-schedule-toggle',
+      goals: '#widget-goals-toggle',
+      achievements: '#widget-achievements-toggle'
+    };
+
+    Object.entries(widgetControls).forEach(([key, selector]) => {
+      $(selector)?.addEventListener('change', event => {
+        setWidgetEnabled(key, event.target.checked);
+      });
+    });
+
+    const exportButton = $('#export-backup');
+
+    exportButton?.addEventListener('click', exportBackup);
+
+    const importInput = $('#import-backup');
+
+    importInput?.addEventListener('change', event => {
+      importBackup(event.target.files?.[0]);
+      event.target.value = '';
+    });
+
+    const profileForm = $('#profile-edit-form');
+
+    profileForm?.addEventListener('submit', event => {
+      event.preventDefault();
+
+      const form = new FormData(profileForm);
+
+      data.profile.firstName = String(
+        form.get('firstName') || ''
+      ).trim();
+
+      data.profile.lastName = String(
+        form.get('lastName') || ''
+      ).trim();
+
+      saveData();
+      renderProfile();
+
+      showToast('Профиль обновлён.');
+    });
+  }
+
+  /* ----------------------------------------------------------
+     24. HOMEWORK FILTERS
+     ---------------------------------------------------------- */
+
+  function initHomeworkFilters() {
+    $$('[data-homework-filter]').forEach(button => {
+      button.addEventListener('click', () => {
+        state.homeworkFilter =
+          button.dataset.homeworkFilter;
+
+        $$('[data-homework-filter]').forEach(item => {
+          item.classList.toggle('active', item === button);
+        });
+
+        renderHomework();
+      });
+    });
+  }
+
+  /* ----------------------------------------------------------
+     25. NAVIGATION BUTTONS
+     ---------------------------------------------------------- */
+
+  function initNavigation() {
+    document.addEventListener('click', event => {
+      const nav = event.target.closest('[data-page]');
+
+      if (!nav) return;
+
+      const page = nav.dataset.page;
+
+      if (page) navigate(page);
+    });
+
+    $$('[data-page-link]').forEach(button => {
+      button.addEventListener('click', () => {
+        navigate(button.dataset.pageLink);
+      });
+    });
+  }
+
+  /* ----------------------------------------------------------
+     26. SETTINGS CONTROL INITIALIZATION
+     ---------------------------------------------------------- */
+
+  function syncSettingsControls() {
+    const controls = {
+      average: '#widget-average-toggle',
+      grades: '#widget-grades-toggle',
+      homework: '#widget-homework-toggle',
+      schedule: '#widget-schedule-toggle',
+      goals: '#widget-goals-toggle',
+      achievements: '#widget-achievements-toggle'
+    };
+
+    Object.entries(controls).forEach(([key, selector]) => {
+      const input = $(selector);
+
+      if (input) {
+        input.checked =
+          data.settings.widgets.includes(key);
+      }
+    });
+
+    const linear = $('#grade-display-linear');
+    const gauge = $('#grade-display-gauge');
+
+    linear?.classList.toggle(
+      'active',
+      data.settings.gradeDisplay === 'linear'
+    );
+
+    gauge?.classList.toggle(
+      'active',
+      data.settings.gradeDisplay === 'gauge'
+    );
+  }
+
+  /* ----------------------------------------------------------
+     27. APPLICATION RENDERING
+     ---------------------------------------------------------- */
+
+  function renderApplication() {
+    renderDashboard();
+    renderSubjects();
+    renderHomework();
+    renderSchedule();
+    renderCalendar();
+    renderGoals();
+    renderAchievements();
+    renderStatistics();
+    renderProfile();
+
+    syncSettingsControls();
+  }
+
+  /* ----------------------------------------------------------
+     28. INITIALIZATION
+     ---------------------------------------------------------- */
+
+  function initApplication() {
+    applySettings();
+
+    initOnboarding();
+    initEventDelegation();
+    initNavigation();
+    initSettingsListeners();
+    initHomeworkFilters();
+
+    renderApplication();
+
+    if (data.profile.registered) {
+      navigate('dashboard');
+    }
+
+    // Реакция на изменение системной темы.
+    window.matchMedia?.(
+      '(prefers-color-scheme: light)'
+    ).addEventListener?.('change', () => {
+      if (data.settings.theme === 'system') {
+        applySettings();
+      }
+    });
+
+    console.info(
+      `School OS ${APP_VERSION} initialized successfully.`
+    );
+  }
+
+  /* ----------------------------------------------------------
+     29. PUBLIC API
+     ---------------------------------------------------------- */
+
+  window.SchoolOS = {
+    version: APP_VERSION,
+
+    getData: () => structuredCloneSafe(data),
+
+    getState: () => structuredCloneSafe({
+      ...state,
+      weekStart: state.weekStart.toISOString()
+    }),
+
+    save: saveData,
+
+    render: renderApplication,
+
+    navigate,
+
+    addGrade: openGradeModal,
+    addHomework: openHomeworkModal,
+    addEvent: openEventModal,
+    addGoal: openGoalModal,
+    addSchedule: openScheduleModal,
+
+    setTheme,
+    setAnimations,
+    setGradeDisplay,
+    setWidgetEnabled,
+
+    exportBackup,
+    importBackup,
+
+    getOverallAverage,
+    getSubjectAverage,
+    getUnlockedAchievements,
+
+    showToast
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener(
+      'DOMContentLoaded',
+      initApplication,
+      { once: true }
+    );
+  } else {
+    initApplication();
+  }
+
 })();
